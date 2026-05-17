@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Search, CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { Search, CheckCircle2, XCircle, Loader2, Clock, Shield } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { api } from "@/lib/api";
 
 interface StudentResult {
   ra: string;
@@ -26,38 +27,41 @@ export function SearchSection() {
     setIsSearching(true);
     setResult(null);
 
-    // Simulação de busca
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-
-    // Resultado simulado
-    if (searchQuery === "123456") {
+    try {
+      await api.get(`/certificados/verificar-por-ra/${encodeURIComponent(searchQuery.trim())}`)
+        .then((response) => {
+          if (response.data.status === "not_found") {
+            setResult({
+              ra: searchQuery.trim(),
+              name: "",
+              course: "",
+              graduationDate: "",
+              status: "not_found",
+            });
+          } else {
+            setResult({
+              ra: response.data.ra,
+              name: response.data.name,
+              course: response.data.course,
+              graduationDate: response.data.graduationDate,
+              status: 'verified',
+              blockchainHash: response.data.blockchainHash,
+            });
+          }
+        })
+        
+    } catch (error) {
+      console.error("Erro na busca:", error);
       setResult({
-        ra: "123456",
-        name: "Maria Silva Santos",
-        course: "Ciência da Computação",
-        graduationDate: "15/12/2024",
-        status: "verified",
-        blockchainHash: "0x8f7e...3a2b",
-      });
-    } else if (searchQuery === "789012") {
-      setResult({
-        ra: "789012",
-        name: "João Pedro Oliveira",
-        course: "Engenharia de Software",
-        graduationDate: "10/12/2024",
-        status: "pending",
-      });
-    } else {
-      setResult({
-        ra: searchQuery,
+        ra: searchQuery.trim(),
         name: "",
         course: "",
         graduationDate: "",
         status: "not_found",
       });
+    } finally {
+      setIsSearching(false);
     }
-
-    setIsSearching(false);
   };
 
   return (

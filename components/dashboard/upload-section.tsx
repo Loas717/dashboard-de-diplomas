@@ -1,20 +1,25 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Upload, FileText, X, CheckCircle2, Loader2 } from "lucide-react";
+import { Upload, FileText, X, CheckCircle2, Loader2, Hash, GraduationCap, User } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
 
 interface UploadedFile {
   id: string;
   name: string;
   size: string;
-  status: "uploading" | "processing" | "verified" | "error";
+  status: "pending" | "uploading" | "processing" | "verified" | "error";
 }
 
 export function UploadSection() {
   const [isDragging, setIsDragging] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [studentName, setStudentName] = useState("");
+  const [course, setCourse] = useState("");
+  const [ra, setRa] = useState("");
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -26,49 +31,74 @@ export function UploadSection() {
     setIsDragging(false);
   }, []);
 
-  const processFile = (file: File) => {
+  const processFile = useCallback((file: File) => {
     const fileId = Math.random().toString(36).substring(7);
     const newFile: UploadedFile = {
       id: fileId,
       name: file.name,
       size: `${(file.size / 1024).toFixed(1)} KB`,
-      status: "uploading",
+      status: "pending",
     };
 
-    setFiles((prev) => [...prev, newFile]);
-
-    // Simulação de upload
-    setTimeout(() => {
-      setFiles((prev) =>
-        prev.map((f) => (f.id === fileId ? { ...f, status: "processing" } : f))
-      );
-
-      // Simulação de processamento
-      setTimeout(() => {
-        setFiles((prev) =>
-          prev.map((f) => (f.id === fileId ? { ...f, status: "verified" } : f))
-        );
-      }, 2000);
-    }, 1500);
-  };
-
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-
-    const droppedFiles = Array.from(e.dataTransfer.files).filter(
-      (file) => file.type === "application/pdf"
-    );
-
-    droppedFiles.forEach(processFile);
+    setSelectedFile(file);
+    setFiles([newFile]);
   }, []);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const selectedFiles = Array.from(e.target.files).filter(
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+
+      const file = Array.from(e.dataTransfer.files).find(
         (file) => file.type === "application/pdf"
       );
-      selectedFiles.forEach(processFile);
+
+      if (file) {
+        processFile(file);
+      }
+    },
+    [processFile]
+  );
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.length) {
+      const file = Array.from(e.target.files).find(
+        (file) => file.type === "application/pdf"
+      );
+      if (file) {
+        processFile(file);
+      }
+    }
+  };
+
+  const handleEmitirDiplomas = async () => {
+    if (!selectedFile || files.length === 0) {
+      return;
+    }
+
+    const fileId = files[0].id;
+    setFiles([{ ...files[0], status: "uploading" }]);
+
+    const formData = new FormData();
+
+    formData.append("arquivo", selectedFile); 
+    formData.append("nome", studentName);
+    formData.append("curso", course);
+    formData.append("ra", ra);
+
+    try {
+      await api.post("certificados/registrarIPFS", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+      
+      setFiles([{ ...files[0], status: "verified" }]);
+      alert("Certificado emitido com sucesso!");
+    } catch (error) {
+      console.error("Erro na emissão:", error);
+      alert("Erro ao emitir Certificado. Tente novamente.");
+      setFiles([{ ...files[0], status: "error" }]);
     }
   };
 
@@ -78,6 +108,7 @@ export function UploadSection() {
 
   const getStatusIcon = (status: UploadedFile["status"]) => {
     switch (status) {
+      case "pending":
       case "uploading":
       case "processing":
         return <Loader2 className="h-4 w-4 animate-spin text-primary" />;
@@ -90,6 +121,8 @@ export function UploadSection() {
 
   const getStatusText = (status: UploadedFile["status"]) => {
     switch (status) {
+      case "pending":
+        return "Pronto para enviar";
       case "uploading":
         return "Enviando...";
       case "processing":
@@ -110,11 +143,51 @@ export function UploadSection() {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <User className="h-4 w-4 text-primary" /> Nome do Aluno
+            </label>
+            <input
+              type="text"
+              placeholder="Ex: Claudio Faria"
+              value={studentName}
+              onChange={(e) => setStudentName(e.target.value)}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <GraduationCap className="h-4 w-4 text-primary" /> Curso
+            </label>
+            <input
+              type="text"
+              placeholder="Ex: Ciência da Computação"
+              value={course}
+              onChange={(e) => setCourse(e.target.value)}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <Hash className="h-4 w-4 text-primary" /> Registro Acadêmico
+            </label>
+            <input
+              type="text"
+              placeholder="Ex: 123456"
+              value={ra}
+              onChange={(e) => setRa(e.target.value)}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            />
+          </div>
+        </div>
         <div
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`relative flex min-h-[200px] cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
+          className={`relative flex min-h-50 cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed transition-colors ${
             isDragging
               ? "border-primary bg-primary/10"
               : "border-border bg-secondary/30 hover:border-primary/50 hover:bg-secondary/50"
@@ -123,7 +196,6 @@ export function UploadSection() {
           <input
             type="file"
             accept=".pdf"
-            multiple
             onChange={handleFileSelect}
             className="absolute inset-0 cursor-pointer opacity-0"
           />
@@ -133,7 +205,7 @@ export function UploadSection() {
             </div>
             <div>
               <p className="font-medium text-foreground">
-                Arraste e solte arquivos PDF aqui
+                Arraste e solte um arquivo PDF aqui
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 ou clique para selecionar
@@ -191,8 +263,17 @@ export function UploadSection() {
 
         <div className="flex justify-end">
           <Button
-            disabled={files.length === 0 || files.some((f) => f.status !== "verified")}
+            disabled={
+              files.length === 0 ||
+              files.some(
+                (f) =>
+                  f.status === "uploading" ||
+                  f.status === "processing" ||
+                  f.status === "verified"
+              )
+            }
             className="bg-primary text-primary-foreground hover:bg-primary/90"
+            onClick={handleEmitirDiplomas}
           >
             Emitir Diplomas na Blockchain
           </Button>
