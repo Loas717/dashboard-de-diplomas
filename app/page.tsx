@@ -1,54 +1,5 @@
-import { Header } from "@/components/dashboard/header";
-import { StatsCards } from "@/components/dashboard/stats-cards";
-import { SearchSection } from "@/components/dashboard/search-section";
-import { UploadSection } from "@/components/dashboard/upload-section";
-import { RecentActivity } from "@/components/dashboard/recent-activity";
+import LoginPage from '@/components/dashboard/login-page'
 
-export default function DashboardPage() {
-  return (
-    <div className="min-h-screen bg-background">
-      <Header />
-      
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-foreground">Dashboard</h2>
-          <p className="mt-1 text-muted-foreground">
-            Gerencie a emissão e verificação de diplomas universitários
-          </p>
-        </div>
-
-        <div className="space-y-6">
-          {/* <StatsCards /> */}
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            <SearchSection />
-            <UploadSection />
-          </div>
-
-          <RecentActivity />
-        </div>
-      </main>
-
-      <footer className="border-t border-border bg-card py-6">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
-            <p className="text-sm text-muted-foreground">
-              © 2026 UniChain. Todos os direitos reservados.
-            </p>
-            <div className="flex items-center gap-4">
-              <a href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                Termos de Uso
-              </a>
-              <a href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                Privacidade
-              </a>
-              <a href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-                Suporte
-              </a>
-            </div>
-          </div>
-        </div>
-      </footer>
-    </div>
-  );
+export default function HomePage() {
+  return <LoginPage />
 }

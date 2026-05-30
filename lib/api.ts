@@ -12,4 +12,21 @@ const api = axios.create({
     },
 });
 
+api.interceptors.response.use(
+    (response: AxiosResponse) => {
+        return response;
+    },
+    (error: AxiosError) => {
+        if (error.response && error.response.status == 401) {
+            
+            if (typeof window !== 'undefined') {
+                localStorage.removeItem('token');
+                window.location.href = '/login'; 
+            }
+        }
+        
+        return Promise.reject(error);
+    }
+);
+
 export { api };
