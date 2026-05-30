@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { GraduationCap, Bell, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -18,27 +19,29 @@ export function Header() {
         </div>
 
         <nav className="hidden items-center gap-6 md:flex">
-          <a href="#" className="text-sm font-medium text-foreground transition-colors hover:text-primary">
+          <Link href="/dashboard" className="text-sm font-medium text-foreground transition-colors hover:text-primary">
             Dashboard
-          </a>
+          </Link>
           <a href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
             Emitir Diploma
           </a>
           <a href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
             Verificar
           </a>
-          <a href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-            Histórico
-          </a>
+          <Link href="/profile" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            Perfil
+          </Link>
         </nav>
 
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
+          {/* <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
             <Bell className="h-5 w-5" />
-          </Button>
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
-            <User className="h-5 w-5" />
-          </Button>
+          </Button> */}
+          <Link href="/profile">
+            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
+              <User className="h-5 w-5" />
+            </Button>
+          </Link>
         </div>
       </div>
     </header>

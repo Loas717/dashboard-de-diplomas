@@ -32,6 +32,7 @@ export default function LoginPage() {
 
       if (response.status === 200) {
         router.push('/dashboard')
+        localStorage.setItem('UNICERTtoken', response.data.token)
       } else {
         setError('Falha ao autenticar. Verifique suas credenciais.')
       }
