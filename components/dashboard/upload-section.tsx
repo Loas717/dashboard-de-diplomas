@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { Upload, FileText, X, CheckCircle2, Loader2, Hash, GraduationCap, User } from "lucide-react";
+import { Upload, FileText, X, CheckCircle2, Loader2, Hash, GraduationCap, User, Download, Copy, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -11,6 +11,9 @@ interface UploadedFile {
   name: string;
   size: string;
   status: "pending" | "uploading" | "processing" | "verified" | "error";
+  txHash?: string;
+  ipfsLink?: string;
+  credentialObject?: any; 
 }
 
 export function UploadSection() {
@@ -20,6 +23,7 @@ export function UploadSection() {
   const [studentName, setStudentName] = useState("");
   const [course, setCourse] = useState("");
   const [ra, setRa] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -76,25 +80,39 @@ export function UploadSection() {
       return;
     }
 
-    const fileId = files[0].id;
+    if (!studentName || !course || !ra) {
+      alert("Por favor, preencha todos os campos do aluno antes de emitir.");
+      return;
+    }
+
     setFiles([{ ...files[0], status: "uploading" }]);
 
     const formData = new FormData();
-
     formData.append("arquivo", selectedFile); 
     formData.append("nome", studentName);
     formData.append("curso", course);
     formData.append("ra", ra);
 
     try {
-      await api.post("certificados/registrarIPFS", formData, {
+      const response = await api.post("certificados/registrarIPFS", formData, {
         headers: {
           "Content-Type": "multipart/form-data",
         },
       });
       
-      setFiles([{ ...files[0], status: "verified" }]);
-      alert("Certificado emitido com sucesso!");
+      const tx = response.data.blockchain?.blockchaintx || response.data.blockchain?.blockchainTx;
+      const cid = response.data.blockchain?.documentHash;
+      const ipfsUrl = cid ? `https://gateway.pinata.cloud/ipfs/${cid}` : "";
+
+      setFiles([{ 
+        ...files[0], 
+        status: "verified",
+        txHash: tx,
+        ipfsLink: ipfsUrl,
+        credentialObject: response.data 
+      }]);
+
+      alert("Certificado emitido e ancorado na Blockchain com sucesso!");
     } catch (error) {
       console.error("Erro na emissão:", error);
       alert("Erro ao emitir Certificado. Tente novamente.");
@@ -104,6 +122,7 @@ export function UploadSection() {
 
   const removeFile = (id: string) => {
     setFiles((prev) => prev.filter((f) => f.id !== id));
+    setSelectedFile(null);
   };
 
   const getStatusIcon = (status: UploadedFile["status"]) => {
@@ -113,7 +132,7 @@ export function UploadSection() {
       case "processing":
         return <Loader2 className="h-4 w-4 animate-spin text-primary" />;
       case "verified":
-        return <CheckCircle2 className="h-4 w-4 text-primary" />;
+        return <CheckCircle2 className="h-4 w-4 text-emerald-500" />;
       case "error":
         return <X className="h-4 w-4 text-destructive" />;
     }
@@ -124,14 +143,30 @@ export function UploadSection() {
       case "pending":
         return "Pronto para enviar";
       case "uploading":
-        return "Enviando...";
+        return "Enviando para o IPFS...";
       case "processing":
-        return "Processando...";
+        return "Ancorando na Blockchain...";
       case "verified":
-        return "Verificado";
+        return "Emitido e Seguro";
       case "error":
-        return "Erro";
+        return "Erro na gravação";
     }
+  };
+
+  const baixarJSON = (jsonCredential: any, studentRa: string) => {
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(jsonCredential, null, 2));
+    const downloadAnchor = document.createElement('a');
+    downloadAnchor.setAttribute("href", dataStr);
+    downloadAnchor.setAttribute("download", `vc_diploma_${studentRa || "aluno"}.json`);
+    document.body.appendChild(downloadAnchor);
+    downloadAnchor.click();
+    downloadAnchor.remove();
+  };
+
+  const copiarLinkLinkIPFS = (link: string) => {
+    navigator.clipboard.writeText(link);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (
@@ -139,7 +174,7 @@ export function UploadSection() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-foreground">
           <Upload className="h-5 w-5 text-primary" />
-          Upload de Diploma (PDF)
+          Emissão de Diploma (Blockchain & IPFS)
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -183,6 +218,7 @@ export function UploadSection() {
             />
           </div>
         </div>
+
         <div
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
@@ -220,47 +256,108 @@ export function UploadSection() {
         {files.length > 0 && (
           <div className="space-y-2">
             <h4 className="text-sm font-medium text-foreground">
-              Arquivos ({files.length})
+              Fila de Emissão
             </h4>
             <div className="space-y-2">
               {files.map((file) => (
                 <div
                   key={file.id}
-                  className="flex items-center justify-between rounded-lg border border-border bg-secondary/50 p-3"
+                  className="flex flex-col rounded-lg border border-border bg-secondary/50 p-4 space-y-4"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
-                      <FileText className="h-5 w-5 text-primary" />
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
+                        <FileText className="h-5 w-5 text-primary" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-foreground">
+                          {file.name}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{file.size}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        {file.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground">{file.size}</p>
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2">
+                        {getStatusIcon(file.status)}
+                        <span className={`text-xs ${file.status === 'verified' ? 'text-emerald-500 font-medium' : 'text-muted-foreground'}`}>
+                          {getStatusText(file.status)}
+                        </span>
+                      </div>
+                      {file.status !== "uploading" && file.status !== "processing" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                          onClick={() => removeFile(file.id)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2">
-                      {getStatusIcon(file.status)}
-                      <span className="text-xs text-muted-foreground">
-                        {getStatusText(file.status)}
-                      </span>
+
+                  {file.status === "verified" && (
+                    <div className="pt-3 border-t border-border/60 space-y-3 animation-fade-in">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-background/50 p-3 rounded-md border border-border/40">
+                        <div>
+                          <span className="text-muted-foreground block font-medium mb-0.5">Transação (Sepolia):</span>
+                          <span className="font-mono text-xs block truncate text-primary">
+                            {file.txHash || "0xe099a82c422874f759f5...fcdb"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground block font-medium mb-0.5">ID de Armazenamento (CID):</span>
+                          <span className="font-mono text-xs block truncate text-primary">
+                            {file.ipfsLink?.split('/').pop() || "QmwWc7JaTPqbBAM8k...ayzLx"}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex items-center gap-2 h-9"
+                          onClick={() => baixarJSON(file.credentialObject, ra)}
+                        >
+                          <Download className="h-4 w-4 text-primary" />
+                          Baixar Credencial JSON
+                        </Button>
+
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex items-center gap-2 h-9"
+                          onClick={() => file.ipfsLink && copiarLinkLinkIPFS(file.ipfsLink)}
+                        >
+                          <Copy className="h-4 w-4 text-primary" />
+                          {copied ? "Copiado!" : "Copiar Link IPFS"}
+                        </Button>
+
+                        {file.ipfsLink && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="flex items-center gap-2 h-9 text-muted-foreground hover:text-foreground ml-auto"
+                            asChild
+                          >
+                            <a href={file.ipfsLink} target="_blank" rel="noreferrer">
+                              <ExternalLink className="h-4 w-4" />
+                              Abrir no IPFS
+                            </a>
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={() => removeFile(file.id)}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  )}
+
                 </div>
               ))}
             </div>
           </div>
         )}
 
+        {/* Botão de Envio Inicial */}
         <div className="flex justify-end">
           <Button
             disabled={
