@@ -1,9 +1,32 @@
+"use client"
+
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Header } from '@/components/dashboard/header'
 import { SearchSection } from '@/components/dashboard/search-section'
 import { UploadSection } from '@/components/dashboard/upload-section'
 import { RecentActivity } from '@/components/dashboard/recent-activity'
+import { isTokenValid } from '@/lib/auth'
 
 export default function DashboardPage() {
+  const router = useRouter()
+  const [authorized, setAuthorized] = useState(false)
+
+  useEffect(() => {
+    const token = localStorage.getItem('UNICERTtoken')
+    if (!token || !isTokenValid(token)) {
+      localStorage.removeItem('UNICERTtoken')
+      router.replace('/login')
+      return
+    }
+
+    setAuthorized(true)
+  }, [router])
+
+  if (!authorized) {
+    return null
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <Header />

@@ -47,7 +47,7 @@ export default function RegisterPage() {
       if (response.status === 201 || response.status === 200) {
         setSuccess('Cadastro realizado com sucesso! Redirecionando para login...')
         setTimeout(() => {
-          router.push('/')
+          router.push('/login')
         }, 1100)
       } else {
         setError('Erro ao registrar. Tente novamente mais tarde.')
@@ -172,7 +172,7 @@ export default function RegisterPage() {
               <button
                 type="button"
                 className="font-medium text-sky-400 hover:text-sky-300"
-                onClick={() => router.push('/')}
+                onClick={() => router.push('/login')}
               >
                 Ir para login
               </button>

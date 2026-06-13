@@ -37,7 +37,7 @@ export function Header() {
               Dashboard
             </div>
           </Link>
-          <Link 
+          {/* <Link 
             href="/certificados" 
             className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
               isActive("/certificados") 
@@ -49,7 +49,7 @@ export function Header() {
               <FileText className="h-4 w-4" />
               Emitir Diploma
             </div>
-          </Link>
+          </Link> */}
           <Link 
             href="/verify" 
             className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -59,7 +59,7 @@ export function Header() {
             }`}
           >
             <div className="flex items-center gap-2">
-              <Check className="h-4 w-4" />
+              <Check className="h-4 " />
               Verificar
             </div>
           </Link>

@@ -28,6 +28,11 @@ export default function ProfilePage() {
             console.error('Erro ao obter dados do perfil:', error)
         }
     }
+
+    async function handleLogout() {
+        localStorage.removeItem('UNICERTtoken')
+        window.location.href = '/login'
+    }
     
     return (
         <div className="min-h-screen bg-background">
@@ -48,7 +53,9 @@ export default function ProfilePage() {
                 <Link href="/dashboard">Voltar ao painel</Link>
                 </Button>
                 <Button variant="outline" size="sm" asChild>
-                <Link href="/">Sair</Link>
+                <Link href="/" onClick={handleLogout}>
+                    Sair
+                </Link>
                 </Button>
             </div>
             </div>
