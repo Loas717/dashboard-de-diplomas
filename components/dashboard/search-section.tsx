@@ -28,28 +28,35 @@ export function SearchSection() {
     setResult(null);
 
     try {
-      await api.get(`/certificados/verificar-por-ra/${encodeURIComponent(searchQuery.trim())}`)
-        .then((response) => {
-          if (response.data.status === "not_found") {
-            setResult({
-              ra: searchQuery.trim(),
-              name: "",
-              course: "",
-              graduationDate: "",
-              status: "not_found",
-            });
-          } else {
-            setResult({
-              ra: response.data.ra,
-              name: response.data.name,
-              course: response.data.course,
-              graduationDate: response.data.graduationDate,
-              status: 'verified',
-              blockchainHash: response.data.blockchainHash,
-            });
-          }
-        })
-        
+        const response = await api.get(`/certificados/verificar-por-ra/${encodeURIComponent(searchQuery.trim())}`);
+        if(response.data.success === false) {
+          setResult({
+            ra: searchQuery.trim(),
+            name: "",
+            course: "",
+            graduationDate: "",
+            status: "not_found",
+          });
+          return;
+        }
+        if (response.data.status === "not_found") {
+          setResult({
+            ra: searchQuery.trim(),
+            name: "",
+            course: "",
+            graduationDate: "",
+            status: "not_found",
+          });
+        } else {
+          setResult({
+            ra: response.data.ra,
+            name: response.data.name,
+            course: response.data.course,
+            graduationDate: response.data.graduationDate,
+            status: 'verified',
+            blockchainHash: response.data.blockchainHash,
+          });
+        }
     } catch (error) {
       console.error("Erro na busca:", error);
       setResult({
@@ -131,10 +138,10 @@ export function SearchSection() {
                     <span className="text-muted-foreground">Curso:</span>
                     <span className="ml-2 text-foreground">{result.course}</span>
                   </div>
-                  <div>
+                  {/* <div>
                     <span className="text-muted-foreground">Conclusão:</span>
                     <span className="ml-2 text-foreground">{result.graduationDate}</span>
-                  </div>
+                  </div> */}
                 </div>
                 {result.blockchainHash && (
                   <div className="flex items-center gap-2 rounded bg-secondary px-3 py-2">

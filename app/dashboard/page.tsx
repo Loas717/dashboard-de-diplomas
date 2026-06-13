@@ -22,7 +22,7 @@ export default function DashboardPage() {
             <UploadSection />
           </div>
 
-          <RecentActivity />
+          {/* <RecentActivity /> */}
         </div>
       </main>
 
