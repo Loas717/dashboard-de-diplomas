@@ -143,7 +143,6 @@ export function UploadSection() {
       case "pending":
         return "Pronto para enviar";
       case "uploading":
-        return "Enviando para o IPFS...";
       case "processing":
         return "Ancorando na Blockchain...";
       case "verified":
@@ -300,7 +299,7 @@ export function UploadSection() {
                     <div className="pt-3 border-t border-border/60 space-y-3 animation-fade-in">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-background/50 p-3 rounded-md border border-border/40">
                         <div>
-                          <span className="text-muted-foreground block font-medium mb-0.5">Transação (Sepolia):</span>
+                          <span className="text-muted-foreground block font-medium mb-0.5">Transação{/*  (Sepolia) */}:</span>
                           <span className="font-mono text-xs block truncate text-primary">
                             {file.txHash || "0xe099a82c422874f759f5...fcdb"}
                           </span>

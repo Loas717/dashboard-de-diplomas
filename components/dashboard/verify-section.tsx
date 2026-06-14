@@ -159,25 +159,58 @@ export function VerifySection() {
                 {result.autentico ? (
                 <>
                     <CheckCircle className="h-8 w-8 text-green-600 flex-shrink-0" />
-                    <div>
-                    <h3 className="text-lg font-semibold text-green-900 mb-2">
+                    <div className="w-full">
+                        <h3 className="text-lg font-semibold text-green-900 mb-2">
                         ✓ Diploma Autêntico
-                    </h3>
-                    <p className="text-green-800 text-sm">
-                        O diploma foi verificado com sucesso e é autêntico.
-                    </p>
-                    {result.metadata && (
-                        <div className="mt-4 bg-white p-3 rounded border border-green-200">
-                        <p className="text-xs text-gray-600">
-                            <strong>Informações do Diploma:</strong>
+                        </h3>
+                        <p className="text-green-800 text-sm">
+                        {"O diploma foi verificado com sucesso e é autêntico."}
                         </p>
-                        <pre className="text-xs text-gray-700 mt-2 overflow-auto max-h-48">
-                            {JSON.stringify(result.metadata, null, 2)}
-                        </pre>
+
+                        {result.detalhes && (
+                        <div className="mt-4 bg-white p-4 rounded-lg border border-green-200 shadow-sm w-full">
+                            <p className="text-sm font-semibold text-gray-800 border-b border-gray-100 pb-2 mb-3">
+                            Informações da Credencial Verificável
+                            </p>
+                            
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3 gap-x-4 text-sm">
+                            <div>
+                                <span className="block text-xs text-gray-500 font-medium uppercase">Aluno</span>
+                                <span className="text-gray-900 font-semibold">{result.detalhes.aluno}</span>
+                            </div>
+                            
+                            {/* <div>
+                                <span className="block text-xs text-gray-500 font-medium uppercase">RA</span>
+                                <span className="text-gray-900">{result.detalhes.ra}</span>
+                            </div> */}
+                            
+                            <div className="sm:col-span-2">
+                                <span className="block text-xs text-gray-500 font-medium uppercase">Curso</span>
+                                <span className="text-gray-900">{result.detalhes.curso}</span>
+                            </div>
+                            
+                            <div>
+                                <span className="block text-xs text-gray-500 font-medium uppercase">Data de Emissão</span>
+                                <span className="text-gray-900 capitalize">
+                                {new Date(result.detalhes.dataEmissao).toLocaleDateString('pt-BR', { 
+                                    day: '2-digit', 
+                                    month: 'long', 
+                                    year: 'numeric' 
+                                })}
+                                </span>
+                            </div>
+                            
+                            <div className="sm:col-span-2 truncate" title={result.detalhes.issuerAddress}>
+                                <span className="block text-xs text-gray-500 font-medium uppercase">Assinatura Oficial (Blockchain)</span>
+                                <code className="text-xs text-gray-600 bg-gray-50 px-1 py-0.5 rounded">
+                                {result.detalhes.issuerAddress}
+                                </code>
+                            </div>
+                            </div>
                         </div>
-                    )}
+                        )}
                     </div>
-                </>
+                    </>
                 ) : (
                 <>
                     <XCircle className="h-8 w-8 text-red-600 flex-shrink-0" />
