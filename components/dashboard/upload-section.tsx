@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { Upload, FileText, X, CheckCircle2, Loader2, Hash, GraduationCap, User, Download, Copy, ExternalLink } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,7 @@ export function UploadSection() {
   const [course, setCourse] = useState("");
   const [ra, setRa] = useState("");
   const [copied, setCopied] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -101,7 +102,7 @@ export function UploadSection() {
       });
       
       const tx = response.data.blockchain?.blockchaintx || response.data.blockchain?.blockchainTx;
-      const cid = response.data.blockchain?.documentHash;
+      const cid = response.data.blockchain?.cid_pdf;
       const ipfsUrl = cid ? `https://gateway.pinata.cloud/ipfs/${cid}` : "";
 
       setFiles([{ 
@@ -112,6 +113,8 @@ export function UploadSection() {
         credentialObject: response.data 
       }]);
 
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       alert("Certificado emitido e ancorado na Blockchain com sucesso!");
     } catch (error) {
       console.error("Erro na emissão:", error);
@@ -124,6 +127,7 @@ export function UploadSection() {
     setFiles((prev) => prev.filter((f) => f.id !== id));
     setSelectedFile(null);
   };
+    if (fileInputRef.current) fileInputRef.current.value = "";
 
   const getStatusIcon = (status: UploadedFile["status"]) => {
     switch (status) {
@@ -233,6 +237,7 @@ export function UploadSection() {
             accept=".pdf"
             onChange={handleFileSelect}
             className="absolute inset-0 cursor-pointer opacity-0"
+            ref={fileInputRef}
           />
           <div className="flex flex-col items-center gap-3 text-center">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-secondary">
@@ -364,8 +369,7 @@ export function UploadSection() {
               files.some(
                 (f) =>
                   f.status === "uploading" ||
-                  f.status === "processing" ||
-                  f.status === "verified"
+                  f.status === "processing"
               )
             }
             className="bg-primary text-primary-foreground hover:bg-primary/90"
