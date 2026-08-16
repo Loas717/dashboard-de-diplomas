@@ -2,10 +2,10 @@ import axios, { AxiosInstance, AxiosError, AxiosResponse, InternalAxiosRequestCo
 
 // API Configuration
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
-let isProd = false;
+let isProd = true;
 
 const api: AxiosInstance = axios.create({
-    baseURL: isProd ? 'https://teste.com/api' : 'http://localhost:3001/', 
+    baseURL: isProd ? 'unichain-gcbmb6d4htgthkbd.brazilsouth-01.azurewebsites.net/' : 'http://localhost:3001/', 
 });
 
 api.interceptors.request.use(
