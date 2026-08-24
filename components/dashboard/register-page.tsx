@@ -6,11 +6,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
 
+type UserRole = 'instituicao' | 'aluno'
+
 export default function RegisterPage() {
   const router = useRouter()
+  const [role, setRole] = useState<UserRole>('instituicao')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
-  const [institution, setInstitution] = useState('')
+  const [institutionName, setInstitutionName] = useState('')
+  const [ra, setRa] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
@@ -20,8 +24,20 @@ export default function RegisterPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (!fullName.trim() || !email.trim() || !institution.trim() || !password || !confirmPassword) {
-      setError('Preencha todos os campos para continuar.')
+    if (!fullName.trim() || !email.trim() || !password || !confirmPassword) {
+      setError('Preencha nome, e-mail e senha para continuar.')
+      setSuccess('')
+      return
+    }
+
+    if (role === 'instituicao' && !institutionName.trim()) {
+      setError('Informe o nome da instituição.')
+      setSuccess('')
+      return
+    }
+
+    if (role === 'aluno' && !ra.trim()) {
+      setError('Informe o RA ou matrícula do aluno.')
       setSuccess('')
       return
     }
@@ -40,7 +56,9 @@ export default function RegisterPage() {
       const response = await api.post('/auth/register', {
         name: fullName.trim(),
         email: email.trim().toLowerCase(),
-        institution: institution.trim(),
+        role,
+        institutionName: institutionName.trim(),
+        ra: ra.trim(),
         password,
       })
 
@@ -70,17 +88,21 @@ export default function RegisterPage() {
                 UniChain
               </p>
               <h1 className="mt-4 text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-                Crie sua conta institucional
+                {role === 'instituicao' ? 'Crie sua conta institucional' : 'Crie sua conta de aluno'}
               </h1>
               <p className="mt-4 max-w-md text-sm leading-6 text-slate-300 sm:text-base">
-                Cadastre sua instituição para emitir e verificar diplomas universitários na blockchain com segurança.
+                {role === 'instituicao'
+                  ? 'Cadastre sua instituição para emitir e verificar diplomas universitários na blockchain com segurança.'
+                  : 'Cadastre-se como aluno para consultar e acompanhar seus diplomas e registros acadêmicos.'}
               </p>
             </div>
 
             <div className="rounded-3xl bg-slate-950/70 p-6 ring-1 ring-white/10">
               <p className="font-medium text-slate-100">Sua jornada começa aqui</p>
               <p className="mt-2 text-sm leading-6 text-slate-400">
-                Proteja os registros acadêmicos da sua universidade com auditoria e integridade de dados em tempo real.
+                {role === 'instituicao'
+                  ? 'Proteja os registros acadêmicos da sua universidade com auditoria e integridade de dados em tempo real.'
+                  : 'Acesse seu histórico acadêmico e acompanhe seus dados de emissão e validação de diplomas.'}
               </p>
             </div>
           </div>
@@ -88,45 +110,66 @@ export default function RegisterPage() {
           <div className="px-8 py-10 sm:px-10 lg:px-12 lg:py-12">
             <div className="mb-8">
               <p className="text-sm font-semibold uppercase tracking-[0.24em] text-slate-400">
-                Registro institucional
+                {role === 'instituicao' ? 'Registro institucional' : 'Registro do aluno'}
               </p>
               <h2 className="mt-3 text-3xl font-semibold text-white">Comece agora</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-400">
-                Informe seus dados de acesso e conecte sua instituição ao UniChain.
-              </p>
             </div>
 
             <form className="space-y-5" onSubmit={handleSubmit}>
+              <label className="block text-sm font-medium text-slate-200">
+                Tipo de usuário
+                <select
+                  className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none ring-0"
+                  value={role}
+                  onChange={(event) => setRole(event.target.value as UserRole)}
+                >
+                  <option value="instituicao">Instituição</option>
+                  <option value="aluno">Aluno</option>
+                </select>
+              </label>
+
               <label className="block text-sm font-medium text-slate-200">
                 Nome completo
                 <Input
                   className="mt-2"
                   value={fullName}
                   onChange={(event) => setFullName(event.target.value)}
-                  placeholder="Nome completo"
+                  placeholder={role === 'instituicao' ? 'Nome do responsável' : 'Nome completo do aluno'}
                 />
               </label>
 
               <label className="block text-sm font-medium text-slate-200">
-                E-mail institucional
+                E-mail
                 <Input
                   className="mt-2"
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="seu@universidade.edu.br"
+                  placeholder={role === 'instituicao' ? 'seu@universidade.edu.br' : 'seu@email.com'}
                 />
               </label>
 
-              <label className="block text-sm font-medium text-slate-200">
-                Instituição
-                <Input
-                  className="mt-2"
-                  value={institution}
-                  onChange={(event) => setInstitution(event.target.value)}
-                  placeholder="Nome da instituição"
-                />
-              </label>
+              {role === 'instituicao' ? (
+                <label className="block text-sm font-medium text-slate-200">
+                  Instituição
+                  <Input
+                    className="mt-2"
+                    value={institutionName}
+                    onChange={(event) => setInstitutionName(event.target.value)}
+                    placeholder="Nome da instituição"
+                  />
+                </label>
+              ) : (
+                <label className="block text-sm font-medium text-slate-200">
+                  RA / matrícula
+                  <Input
+                    className="mt-2"
+                    value={ra}
+                    onChange={(event) => setRa(event.target.value)}
+                    placeholder="Digite seu RA"
+                  />
+                </label>
+              )}
 
               <label className="block text-sm font-medium text-slate-200">
                 Senha

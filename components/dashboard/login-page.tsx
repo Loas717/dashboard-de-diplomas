@@ -6,8 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
 
+type UserRole = 'instituicao' | 'aluno'
+
 export default function LoginPage() {
   const router = useRouter()
+  const [role, setRole] = useState<UserRole>('instituicao')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -28,11 +31,13 @@ export default function LoginPage() {
       const response = await api.post('/auth/login', {
         email: email.trim().toLowerCase(),
         password,
+        role,
       })
 
       if (response.status === 200) {
-        router.push('/dashboard')
+        console.log('Login bem-sucedido:', response.data)
         localStorage.setItem('UNICERTtoken', response.data.token)
+        router.push('/dashboard')
       } else {
         setError('Falha ao autenticar. Verifique suas credenciais.')
       }
@@ -54,19 +59,21 @@ export default function LoginPage() {
                 UniChain
               </p>
               <h1 className="mt-4 text-4xl font-semibold tracking-tight text-white sm:text-5xl">
-                Acesse seu painel de diplomas
+                {role === 'instituicao' ? 'Acesse seu painel institucional' : 'Acesse seu painel do aluno'}
               </h1>
               <p className="mt-4 max-w-md text-sm leading-6 text-slate-300 sm:text-base">
-                Entre com suas credenciais da instituição para gerenciar a emissão e a verificação de diplomas em blockchain.
+                {role === 'instituicao'
+                  ? 'Entre com suas credenciais da instituição para gerenciar a emissão e a verificação de diplomas em blockchain.'
+                  : 'Entre com suas credenciais para consultar seus diplomas e acompanhar seus registros acadêmicos.'}
               </p>
             </div>
 
-            <div className="rounded-3xl bg-slate-950/70 p-6 ring-1 ring-white/10">
+            {/* <div className="rounded-3xl bg-slate-950/70 p-6 ring-1 ring-white/10">
               <p className="font-medium text-slate-100">Segurança ativa</p>
               <p className="mt-2 text-sm leading-6 text-slate-400">
                 Todos os acessos são auditados e protegidos por camadas de segurança na nuvem.
               </p>
-            </div>
+            </div> */}
           </div>
 
           <div className="px-8 py-10 sm:px-10 lg:px-12 lg:py-12">
@@ -75,12 +82,21 @@ export default function LoginPage() {
                 Login do usuário
               </p>
               <h2 className="mt-3 text-3xl font-semibold text-white">Bem-vindo de volta</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-400">
-                Insira seu e-mail e senha para entrar no painel.
-              </p>
             </div>
 
             <form className="space-y-5" onSubmit={handleSubmit}>
+              <label className="block text-sm font-medium text-slate-200">
+                Tipo de usuário
+                <select
+                  className="mt-2 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-white outline-none ring-0"
+                  value={role}
+                  onChange={(event) => setRole(event.target.value as UserRole)}
+                >
+                  <option value="instituicao">Instituição</option>
+                  <option value="aluno">Aluno</option>
+                </select>
+              </label>
+
               <label className="block text-sm font-medium text-slate-200">
                 E-mail
                 <Input
@@ -88,7 +104,7 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="seu@universidade.edu.br"
+                  placeholder={role === 'instituicao' ? 'seu@universidade.edu.br' : 'seu@email.com'}
                 />
               </label>
 
