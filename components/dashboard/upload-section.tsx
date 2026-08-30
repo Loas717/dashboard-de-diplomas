@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
-import { Upload, FileText, X, CheckCircle2, Loader2, Hash, GraduationCap, User, Download, Copy, ExternalLink } from "lucide-react";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { Upload, FileText, X, CheckCircle2, Loader2, Hash, GraduationCap, User, Download, Copy, ExternalLink, QrCode } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { QRCodeSVG } from "qrcode.react";
 
 interface UploadedFile {
   id: string;
@@ -16,15 +17,54 @@ interface UploadedFile {
   credentialObject?: any; 
 }
 
+interface StudentOption {
+  id: number;
+  fullName: string;
+  ra: string;
+  email?: string;
+  role?: string;
+}
+
 export function UploadSection() {
   const [isDragging, setIsDragging] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [files, setFiles] = useState<UploadedFile[]>([]);
+  const [students, setStudents] = useState<StudentOption[]>([]);
   const [studentName, setStudentName] = useState("");
   const [course, setCourse] = useState("");
   const [ra, setRa] = useState("");
   const [copied, setCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const carregarAlunos = async () => {
+      try {
+        const response = await api.get("users/get-alunos");
+        const alunos = Array.isArray(response.data)
+          ? response.data.filter((aluno: any) => aluno && aluno.role === "aluno" && aluno.ra)
+          : [];
+
+        setStudents(alunos);
+
+        if (alunos.length > 0) {
+          const primeiroAluno = alunos[0];
+          setRa(String(primeiroAluno.ra));
+          setStudentName(primeiroAluno.fullName || "");
+        }
+      } catch (error) {
+        console.error("Erro ao carregar alunos:", error);
+      }
+    };
+
+    carregarAlunos();
+  }, []);
+
+  const handleStudentChange = (value: string) => {
+    const alunoSelecionado = students.find((aluno) => String(aluno.ra) === value);
+
+    setRa(value);
+    setStudentName(alunoSelecionado ? alunoSelecionado.fullName : "");
+  };
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -80,7 +120,7 @@ export function UploadSection() {
     if (!selectedFile || files.length === 0) {
       return;
     }
-
+    console.log("Emitindo diploma para:", studentName, course, ra);
     if (!studentName || !course || !ra) {
       alert("Por favor, preencha todos os campos do aluno antes de emitir.");
       return;
@@ -126,8 +166,8 @@ export function UploadSection() {
   const removeFile = (id: string) => {
     setFiles((prev) => prev.filter((f) => f.id !== id));
     setSelectedFile(null);
-  };
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const getStatusIcon = (status: UploadedFile["status"]) => {
     switch (status) {
@@ -184,15 +224,20 @@ export function UploadSection() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-2">
             <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <User className="h-4 w-4 text-primary" /> Nome do Aluno
+              <User className="h-4 w-4 text-primary" /> Aluno
             </label>
-            <input
-              type="text"
-              placeholder="Ex: Claudio Faria"
-              value={studentName}
-              onChange={(e) => setStudentName(e.target.value)}
+            <select
+              value={ra}
+              onChange={(e) => handleStudentChange(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            />
+            >
+              <option value="">Selecione um aluno</option>
+              {students.map((aluno) => (
+                <option key={aluno.id} value={String(aluno.ra)}>
+                  {aluno.fullName} - {aluno.ra}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="space-y-2">
@@ -218,6 +263,7 @@ export function UploadSection() {
               value={ra}
               onChange={(e) => setRa(e.target.value)}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              readOnly
             />
           </div>
         </div>
@@ -301,10 +347,30 @@ export function UploadSection() {
                   </div>
 
                   {file.status === "verified" && (
-                    <div className="pt-3 border-t border-border/60 space-y-3 animation-fade-in">
+                    <div className="pt-3 border-t border-border/60 space-y-4 animation-fade-in">
+                      
+                      <div className="flex flex-col items-center gap-4 bg-primary/5 border border-primary/20 p-4 rounded-lg">
+                        <div className="bg-white p-3 rounded-md shadow-sm">
+                          <QRCodeSVG 
+                            value={JSON.stringify(file.credentialObject || {})} 
+                            size={320}
+                            level="M" 
+                          />
+                        </div>
+                        <div className="space-y-2 text-center">
+                          <h4 className="text-sm font-bold text-foreground flex items-center justify-center gap-2">
+                            <QrCode className="h-4 w-4 text-primary" />
+                            Transferir para UniChain Wallet
+                          </h4>
+                          <p className="text-sm text-muted-foreground">
+                            Peça para o aluno <b>{studentName}</b> abrir o aplicativo da carteira no celular e escanear este código para salvar a credencial offline automaticamente.
+                          </p>
+                        </div>
+                      </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-background/50 p-3 rounded-md border border-border/40">
                         <div>
-                          <span className="text-muted-foreground block font-medium mb-0.5">Transação{/*  (Sepolia) */}:</span>
+                          <span className="text-muted-foreground block font-medium mb-0.5">Transação:</span>
                           <span className="font-mono text-xs block truncate text-primary">
                             {file.txHash || "0xe099a82c422874f759f5...fcdb"}
                           </span>
@@ -361,7 +427,6 @@ export function UploadSection() {
           </div>
         )}
 
-        {/* Botão de Envio Inicial */}
         <div className="flex justify-end">
           <Button
             disabled={

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import jsQR from "jsqr";
 import { Upload, CheckCircle, XCircle, Loader2, FileText, LockKeyholeOpen, AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,11 +22,16 @@ interface VerificationResult {
 }
 
 export function VerifySection() {
+    const [mode, setMode] = useState<"arquivo" | "camera">("arquivo");
     const [file, setFile] = useState<File | null>(null);
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState<VerificationResult | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [scanning, setScanning] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const videoRef = useRef<HTMLVideoElement | null>(null);
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const streamRef = useRef<MediaStream | null>(null);
 
     const [decryptingPdf, setDecryptingPdf] = useState(false);
     const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -58,6 +64,79 @@ export function VerifySection() {
             reader.onerror = reject;
             reader.readAsText(arquivo);
         });
+    };
+
+    const lerQrCodeDeImagem = async (arquivo: File): Promise<any> => {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(new Error("Não foi possível ler a imagem do QR Code."));
+            reader.readAsDataURL(arquivo);
+        });
+
+        const imagem = await new Promise<HTMLImageElement>((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error("A imagem do QR Code está corrompida ou não é válida."));
+            img.src = dataUrl;
+        });
+
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+
+        if (!context) {
+            throw new Error("Seu navegador não suportou a leitura do QR Code.");
+        }
+
+        canvas.width = imagem.width;
+        canvas.height = imagem.height;
+        context.drawImage(imagem, 0, 0, canvas.width, canvas.height);
+
+        const imagemData = context.getImageData(0, 0, canvas.width, canvas.height);
+        const codigo = jsQR(imagemData.data, canvas.width, canvas.height);
+
+        if (!codigo) {
+            throw new Error("Não foi possível ler o QR Code. Verifique se a imagem contém o JSON do diploma.");
+        }
+
+        try {
+            return JSON.parse(codigo.data);
+        } catch {
+            throw new Error("O QR Code foi lido, mas o conteúdo não é um JSON válido do diploma.");
+        }
+    };
+
+    const prepararArquivoParaVerificacao = async (arquivo: File): Promise<File> => {
+        if (arquivo.type.startsWith("image/")) {
+            const jsonConteudo = await lerQrCodeDeImagem(arquivo);
+            return new File([JSON.stringify(jsonConteudo, null, 2)], `${arquivo.name.replace(/\.[^/.]+$/, "")}.json`, {
+                type: "application/json",
+            });
+        }
+
+        return arquivo;
+    };
+
+    const criarArquivoJson = (jsonContent: any) => {
+        return new File([JSON.stringify(jsonContent, null, 2)], "diploma.json", {
+            type: "application/json",
+        });
+    };
+
+    const verificarJson = async (jsonContent: any) => {
+        const arquivoParaVerificar = criarArquivoJson(jsonContent);
+        const response = await verificarDiploma(arquivoParaVerificar);
+        setResult(response);
+
+        if (response.autentico) {
+            const cid = response.detalhes?.cid || jsonContent.blockchain?.cid_pdf || jsonContent?.ipfsLink?.match(/ipfs\/([^/?]+)/)?.[1];
+
+            if (cid) {
+                await descriptografarPDF(jsonContent, cid);
+            } else {
+                setPdfError("O código CID do IPFS não foi localizado para puxar o PDF.");
+            }
+        }
     };
 
     const hexToUint8Array = (hex: string) => {
@@ -112,11 +191,15 @@ export function VerifySection() {
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = e.target.files?.[0];
         if (selectedFile) {
-            if (selectedFile.type !== "application/json") {
-                setError("Por favor, selecione um arquivo JSON válido.");
+            const isJson = selectedFile.type === "application/json" || selectedFile.name.toLowerCase().endsWith(".json");
+            const isImage = selectedFile.type.startsWith("image/");
+
+            if (!isJson && !isImage) {
+                setError("Por favor, selecione um arquivo JSON ou uma imagem com QR Code do diploma.");
                 setFile(null);
                 return;
             }
+
             setFile(selectedFile);
             setError(null);
             setResult(null);
@@ -125,9 +208,96 @@ export function VerifySection() {
         }
     };
 
+    const pararCamera = () => {
+        if (streamRef.current) {
+            streamRef.current.getTracks().forEach((track) => track.stop());
+            streamRef.current = null;
+        }
+        setScanning(false);
+    };
+
+    const iniciarCamera = async () => {
+        if (!navigator?.mediaDevices?.getUserMedia) {
+            setError("Este navegador não suporta leitura de câmera para QR Code.");
+            return;
+        }
+
+        setError(null);
+        setResult(null);
+        setPdfUrl(null);
+        setPdfError(null);
+        setScanning(true);
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                    facingMode: { ideal: "environment" },
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 },
+                },
+                audio: false,
+            });
+
+            streamRef.current = stream;
+
+            if (videoRef.current) {
+                videoRef.current.srcObject = stream;
+                await videoRef.current.play();
+            }
+
+            const verificarFrame = () => {
+                if (!videoRef.current || !canvasRef.current || !streamRef.current) {
+                    return;
+                }
+
+                const video = videoRef.current;
+                const canvas = canvasRef.current;
+                const context = canvas.getContext("2d");
+
+                if (!context) {
+                    setScanning(false);
+                    return;
+                }
+
+                if (video.readyState >= 2) {
+                    canvas.width = video.videoWidth || 640;
+                    canvas.height = video.videoHeight || 480;
+                    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+                    const imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                    const code = jsQR(imageData.data, canvas.width, canvas.height);
+
+                    if (code) {
+                        try {
+                            const jsonConteudo = JSON.parse(code.data);
+                            pararCamera();
+                            setFile(null);
+                            setLoading(true);
+                            verificarJson(jsonConteudo).finally(() => setLoading(false));
+                            return;
+                        } catch {
+                            setError("O QR Code foi lido, mas o conteúdo não é um JSON válido do diploma.");
+                            pararCamera();
+                            return;
+                        }
+                    }
+                }
+
+                if (streamRef.current) {
+                    requestAnimationFrame(verificarFrame);
+                }
+            };
+
+            requestAnimationFrame(verificarFrame);
+        } catch (err: any) {
+            setError(err?.message || "Não foi possível abrir a câmera para ler o QR Code.");
+            setScanning(false);
+        }
+    };
+
     const handleVerify = async () => {
         if (!file) {
-            setError("Por favor, selecione um arquivo para verificar.");
+            setError("Por favor, selecione um arquivo ou use a câmera para verificar.");
             return;
         }
 
@@ -138,20 +308,9 @@ export function VerifySection() {
         setPdfError(null);
 
         try {
-            const response = await verificarDiploma(file);
-            setResult(response);
-
-            if (response.autentico) {
-                const jsonContent = await lerArquivoJson(file);
-                const cid = response.detalhes?.cid || jsonContent.blockchain?.cid_pdf;
-                
-                if (cid) {
-                    await descriptografarPDF(jsonContent, cid);
-                } else {
-                    setPdfError("O código CID do IPFS não foi localizado para puxar o PDF.");
-                }
-            }
-
+            const arquivoParaVerificar = await prepararArquivoParaVerificacao(file);
+            const jsonContent = await lerArquivoJson(arquivoParaVerificar);
+            await verificarJson(jsonContent);
         } catch (err: any) {
             setError(err.message || "Erro ao verificar diploma. Por favor, tente novamente.");
             setResult(null);
@@ -161,6 +320,7 @@ export function VerifySection() {
     };
 
     const handleClear = () => {
+        pararCamera();
         setFile(null);
         setResult(null);
         setError(null);
@@ -177,25 +337,75 @@ export function VerifySection() {
                 </h2>
 
                 <div className="space-y-4">
-                    <div
-                        onClick={() => fileInputRef.current?.click()}
-                        className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
-                    >
-                        <input
-                            ref={fileInputRef}
-                            type="file"
-                            accept=".json"
-                            onChange={handleFileChange}
-                            className="hidden"
-                        />
-                        <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
-                        <p className="text-foreground font-medium">
-                            {file ? file.name : "Clique para selecionar arquivo JSON"}
-                        </p>
-                        <p className="text-sm text-muted-foreground mt-1">
-                            ou arraste o arquivo aqui
-                        </p>
+                    <div className="flex gap-2 rounded-lg border border-border bg-muted/30 p-1">
+                        <Button
+                            type="button"
+                            variant={mode === "arquivo" ? "default" : "ghost"}
+                            className="flex-1"
+                            onClick={() => {
+                                pararCamera();
+                                setMode("arquivo");
+                            }}
+                        >
+                            Enviar JSON
+                        </Button>
+                        <Button
+                            type="button"
+                            variant={mode === "camera" ? "default" : "ghost"}
+                            className="flex-1"
+                            onClick={() => {
+                                setMode("camera");
+                                setError(null);
+                            }}
+                        >
+                            Usar câmera
+                        </Button>
                     </div>
+
+                    {mode === "arquivo" ? (
+                        <div
+                            onClick={() => fileInputRef.current?.click()}
+                            className="border-2 border-dashed border-border rounded-lg p-8 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-colors"
+                        >
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept=".json,image/*"
+                                onChange={handleFileChange}
+                                className="hidden"
+                            />
+                            <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
+                            <p className="text-foreground font-medium">
+                                {file ? file.name : "Clique para selecionar arquivo JSON"}
+                            </p>
+                            <p className="text-sm text-muted-foreground mt-1">
+                                ou uma imagem com QR Code do diploma
+                            </p>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="flex gap-3">
+                                <Button onClick={iniciarCamera} variant={scanning ? "secondary" : "default"} className="flex-1">
+                                    {scanning ? "Escaneando..." : "Abrir câmera"}
+                                </Button>
+                                {scanning && (
+                                    <Button onClick={pararCamera} variant="outline" className="flex-1">
+                                        Parar câmera
+                                    </Button>
+                                )}
+                            </div>
+
+                            <div className="relative overflow-hidden rounded-xl border border-border bg-black/5">
+                                <video ref={videoRef} className={`w-full max-h-[320px] object-cover ${scanning ? "block" : "hidden"}`} playsInline muted />
+                                <canvas ref={canvasRef} className="hidden" />
+                                {!scanning && (
+                                    <div className="flex min-h-[180px] items-center justify-center text-sm text-muted-foreground">
+                                        Câmera em espera
+                                    </div>
+                                )}
+                            </div>
+                        </>
+                    )}
 
                     {error && (
                         <Alert className="bg-red-500/10 border-red-500/20">
