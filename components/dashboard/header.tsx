@@ -2,8 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GraduationCap, FileText, Check, User } from "lucide-react";
+import { GraduationCap, FileText, Check, User, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 
 export function Header() {
   const pathname = usePathname();
@@ -59,7 +67,7 @@ export function Header() {
             }`}
           >
             <div className="flex items-center gap-2">
-              <Check className="h-4 " />
+              <Check className="h-4 w-4" />
               Verificar
             </div>
           </Link>
@@ -79,6 +87,64 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:text-foreground md:hidden"
+                aria-label="Abrir menu de navegação"
+              >
+                <Menu className="h-5 w-5" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-[min(18rem,85vw)]">
+              <SheetHeader>
+                <SheetTitle>Menu</SheetTitle>
+              </SheetHeader>
+              <nav className="flex flex-col gap-1 px-4">
+                <SheetClose asChild>
+                  <Link
+                    href="/dashboard"
+                    className={`flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium transition-colors ${
+                      isActive("/dashboard")
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <FileText className="h-4 w-4" />
+                    Dashboard
+                  </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Link
+                    href="/verify"
+                    className={`flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium transition-colors ${
+                      isActive("/verify")
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <Check className="h-4 w-4" />
+                    Verificar
+                  </Link>
+                </SheetClose>
+                <SheetClose asChild>
+                  <Link
+                    href="/profile"
+                    className={`flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium transition-colors ${
+                      isActive("/profile")
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    <User className="h-4 w-4" />
+                    Perfil
+                  </Link>
+                </SheetClose>
+              </nav>
+            </SheetContent>
+          </Sheet>
           <Link href="/profile">
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground">
               <User className="h-5 w-5" />
