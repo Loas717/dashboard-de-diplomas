@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GraduationCap, FileText, Check, User, Menu } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { getUserRole } from "@/lib/auth";
 import {
   Sheet,
   SheetClose,
@@ -15,6 +17,11 @@ import {
 
 export function Header() {
   const pathname = usePathname();
+  const [isInstitution, setIsInstitution] = useState(false);
+
+  useEffect(() => {
+    setIsInstitution(getUserRole(localStorage.getItem("UNICERTtoken")) === "instituicao");
+  }, []);
 
   const isActive = (path: string) => pathname === path;
 
@@ -32,19 +39,17 @@ export function Header() {
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex">
-          <Link 
-            href="/dashboard" 
-            className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-              isActive("/dashboard") 
-                ? "text-primary bg-primary/10" 
-                : "text-muted-foreground hover:text-foreground hover:bg-muted"
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4" />
-              Dashboard
-            </div>
-          </Link>
+          {isInstitution && (
+            <Link
+              href="/dashboard#emissao"
+              className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4" />
+                Emitir Diploma
+              </div>
+            </Link>
+          )}
           {/* <Link 
             href="/certificados" 
             className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
@@ -116,6 +121,17 @@ export function Header() {
                     Dashboard
                   </Link>
                 </SheetClose>
+                {isInstitution && (
+                  <SheetClose asChild>
+                    <Link
+                      href="/dashboard#emissao"
+                      className="flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <FileText className="h-4 w-4" />
+                      Emitir Diploma
+                    </Link>
+                  </SheetClose>
+                )}
                 <SheetClose asChild>
                   <Link
                     href="/verify"

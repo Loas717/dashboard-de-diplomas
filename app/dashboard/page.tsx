@@ -6,11 +6,12 @@ import { Header } from '@/components/dashboard/header'
 import { SearchSection } from '@/components/dashboard/search-section'
 import { UploadSection } from '@/components/dashboard/upload-section'
 import { RecentActivity } from '@/components/dashboard/recent-activity'
-import { isTokenValid } from '@/lib/auth'
+import { getUserRole, isTokenValid } from '@/lib/auth'
 
 export default function DashboardPage() {
   const router = useRouter()
   const [authorized, setAuthorized] = useState(false)
+  const [isInstitution, setIsInstitution] = useState(false)
 
   useEffect(() => {
     const token = localStorage.getItem('UNICERTtoken')
@@ -20,7 +21,8 @@ export default function DashboardPage() {
       return
     }
 
-    setAuthorized(true)
+  setIsInstitution(getUserRole(token) === 'instituicao')
+  setAuthorized(true)
   }, [router])
 
   if (!authorized) {
@@ -42,7 +44,11 @@ export default function DashboardPage() {
         <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
             <SearchSection />
-            <UploadSection />
+            {isInstitution && (
+              <div id="emissao">
+                <UploadSection />
+              </div>
+            )}
           </div>
 
           {/* <RecentActivity /> */}
