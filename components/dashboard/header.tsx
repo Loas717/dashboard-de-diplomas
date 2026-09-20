@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GraduationCap, FileText, Check, User, Menu } from "lucide-react";
+import { GraduationCap, FileStack, FileText, Check, User, Menu } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { getUserRole } from "@/lib/auth";
@@ -47,6 +47,17 @@ export function Header() {
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4" />
                 Emitir Diploma
+              </div>
+            </Link>
+          )}
+          {isInstitution && (
+            <Link
+              href="/dashboard#emissao-lote"
+              className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <div className="flex items-center gap-2">
+                <FileStack className="h-4 w-4" />
+                Emitir lote
               </div>
             </Link>
           )}
@@ -129,6 +140,17 @@ export function Header() {
                     >
                       <FileText className="h-4 w-4" />
                       Emitir Diploma
+                    </Link>
+                  </SheetClose>
+                )}
+                {isInstitution && (
+                  <SheetClose asChild>
+                    <Link
+                      href="/dashboard#emissao-lote"
+                      className="flex items-center gap-3 rounded-md px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <FileStack className="h-4 w-4" />
+                      Emitir lote
                     </Link>
                   </SheetClose>
                 )}

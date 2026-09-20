@@ -17,6 +17,7 @@ interface VerificationResult {
         dataEmissao: string;
         issuerAddress: string;
         cid?: string;
+        transactionHash?: string;
     };
     [key: string]: any;
 }
@@ -472,6 +473,22 @@ export function VerifySection() {
                                                         <code className="text-xs text-gray-600 bg-gray-50 px-1 py-0.5 rounded">
                                                             {result.detalhes.issuerAddress}
                                                         </code>
+                                                    </div>
+                                                    <div>
+                                                        <span className="block text-xs text-gray-500 font-medium uppercase">Ver Transação de Ancoragem na Arbitrum</span>
+                                                        <span className="text-gray-900 capitalize">
+                                                            <a href={`https://sepolia.arbiscan.io/tx/${result.detalhes.transactionHash}`} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:text-blue-700">
+                                                                Ver na Blockchain
+                                                            </a>
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="block text-xs text-gray-500 font-medium uppercase">Ver Contrato inteligente</span>
+                                                        <span className="text-gray-900 capitalize">
+                                                            <a href={`https://sepolia.arbiscan.io/address/${result.detalhes.issuerAddress}`} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:text-blue-700">
+                                                                Ver na Blockchain
+                                                            </a>
+                                                        </span>
                                                     </div>
                                                 </div>
                                             </div>

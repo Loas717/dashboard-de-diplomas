@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Header } from '@/components/dashboard/header'
 import { SearchSection } from '@/components/dashboard/search-section'
 import { UploadSection } from '@/components/dashboard/upload-section'
+import { BatchIssueSection } from '@/components/dashboard/batch-issue-section'
 import { RecentActivity } from '@/components/dashboard/recent-activity'
 import { getUserRole, isTokenValid } from '@/lib/auth'
 
@@ -50,6 +51,12 @@ export default function DashboardPage() {
               </div>
             )}
           </div>
+
+          {isInstitution && (
+            <div id="emissao-lote">
+              <BatchIssueSection />
+            </div>
+          )}
 
           {/* <RecentActivity /> */}
         </div>

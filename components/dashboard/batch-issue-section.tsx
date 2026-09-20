@@ -1,0 +1,337 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { id as keccak256 } from 'ethers'
+import { CheckCircle2, Download, FileStack, Hash, Loader2, Plus, Trash2 } from 'lucide-react'
+import { api } from '@/lib/api'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+
+type StudentOption = {
+  id: number
+  fullName: string
+  ra: string
+}
+
+type BatchRow = {
+  id: string
+  studentName: string
+  courseName: string
+  ra: string
+  documentHash: string
+  certificateJson?: Record<string, unknown>
+  status: 'pending' | 'issued' | 'error'
+}
+
+function createRow(): BatchRow {
+  return {
+    id: crypto.randomUUID(),
+    studentName: '',
+    courseName: '',
+    ra: '',
+    documentHash: '',
+    status: 'pending',
+  }
+}
+
+async function hashCertificate(row: BatchRow) {
+  const payload = JSON.stringify({
+    studentName: row.studentName.trim(),
+    courseName: row.courseName.trim(),
+    ra: row.ra.trim(),
+  })
+  return keccak256(payload)
+}
+
+function downloadCertificateJson(row: BatchRow) {
+  if (!row.certificateJson) return
+
+  const blob = new Blob([JSON.stringify(row.certificateJson, null, 2)], {
+    type: 'application/json',
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `diploma_${row.ra || 'aluno'}.json`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
+export function BatchIssueSection() {
+  const [batchId, setBatchId] = useState('')
+  const [courseName, setCourseName] = useState('')
+  const [students, setStudents] = useState<StudentOption[]>([])
+  const [rows, setRows] = useState<BatchRow[]>([createRow()])
+  const [loadingStudents, setLoadingStudents] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+
+  useEffect(() => {
+    async function loadStudents() {
+      try {
+        const response = await api.get('/users/get-alunos')
+        const availableStudents = Array.isArray(response.data)
+          ? response.data
+              .filter((student: any) => student?.role === 'aluno' && student?.ra)
+              .map((student: any) => ({
+                id: student.id,
+                fullName: student.fullName,
+                ra: String(student.ra),
+              }))
+          : []
+        setStudents(availableStudents)
+      } catch {
+        setFeedback({ type: 'error', message: 'Não foi possível carregar os alunos cadastrados.' })
+      } finally {
+        setLoadingStudents(false)
+      }
+    }
+
+    loadStudents()
+  }, [])
+
+  function updateRow(id: string, changes: Partial<BatchRow>) {
+    setRows((currentRows) =>
+      currentRows.map((row) => (row.id === id ? { ...row, ...changes, status: 'pending' } : row)),
+    )
+  }
+
+  function selectStudent(rowId: string, value: string) {
+    const student = students.find((item) => item.ra === value)
+    updateRow(rowId, {
+      ra: value,
+      studentName: student?.fullName ?? '',
+    })
+  }
+
+  function addRow() {
+    setRows((currentRows) => [...currentRows, createRow()])
+  }
+
+  function removeRow(id: string) {
+    setRows((currentRows) => {
+      if (currentRows.length === 1) return currentRows
+      return currentRows.filter((row) => row.id !== id)
+    })
+  }
+
+  async function handleSubmit() {
+    setFeedback(null)
+
+    if (!batchId.trim() || !courseName.trim()) {
+      setFeedback({ type: 'error', message: 'Informe o identificador do lote e o curso.' })
+      return
+    }
+
+    if (rows.some((row) => !row.ra || !row.studentName || !row.courseName)) {
+        console.log('Rows with missing data:', rows.filter((row) => !row.ra || !row.studentName || !row.courseName));
+      setFeedback({ type: 'error', message: 'Preencha aluno e curso em todas as linhas.' })
+      return
+    }
+
+    const duplicateRAs = rows.map((row) => row.ra).filter((ra, index, all) => all.indexOf(ra) !== index)
+    if (duplicateRAs.length > 0) {
+      setFeedback({ type: 'error', message: 'Não repita o mesmo aluno no lote.' })
+      return
+    }
+
+    setSubmitting(true)
+
+    try {
+      const certificates = await Promise.all(
+        rows.map(async (row) => ({
+          studentName: row.studentName.trim(),
+          courseName: row.courseName.trim(),
+          ra: row.ra.trim(),
+          documentHash: await hashCertificate(row),
+        })),
+      )
+
+      const response = await api.post('/certificados/registrar-lote', {
+        loteId: Number(batchId),
+        certificados: certificates,
+      })
+
+      const savedCertificates = response.data?.data?.certificados ?? []
+      setRows((currentRows) =>
+        currentRows.map((row, index) => ({
+          ...row,
+          documentHash: savedCertificates[index]?.documentHash ?? certificates[index].documentHash,
+          certificateJson: savedCertificates[index]
+            ? {
+                credential: savedCertificates[index].credential,
+                blockchain: savedCertificates[index].blockchain,
+              }
+            : undefined,
+          status: 'issued',
+        })),
+      )
+      setFeedback({ type: 'success', message: 'Lote registrado com sucesso na blockchain.' })
+    } catch (error) {
+      const message = (error as any)?.response?.data?.details || 'Não foi possível registrar o lote.'
+      setRows((currentRows) => currentRows.map((row) => ({ ...row, status: 'error' })))
+      setFeedback({ type: 'error', message })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Card className="border-border bg-card">
+      <CardHeader className="gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <CardTitle className="flex items-center gap-2 text-foreground">
+            <FileStack className="h-5 w-5 text-primary" />
+            Emissão em lote
+          </CardTitle>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Registre vários diplomas com uma única raiz Merkle, sem anexar PDFs.
+          </p>
+        </div>
+        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+          {rows.length} {rows.length === 1 ? 'certificado' : 'certificados'}
+        </span>
+      </CardHeader>
+
+      <CardContent className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,0.5fr)_minmax(0,1fr)]">
+          <label className="space-y-2 text-sm font-medium text-foreground">
+            Identificador do lote
+            <Input
+              type="number"
+              min="1"
+              value={batchId}
+              onChange={(event) => setBatchId(event.target.value)}
+              placeholder="Ex.: 20260901"
+            />
+          </label>
+          <label className="space-y-2 text-sm font-medium text-foreground">
+            Curso
+            <Input
+              value={courseName}
+              onChange={(event) => {
+                const value = event.target.value
+                setCourseName(value)
+                setRows((currentRows) => currentRows.map((row) => ({ ...row, courseName: value, status: 'pending' })))
+              }}
+              placeholder="Ex.: Ciência da Computação"
+            />
+          </label>
+        </div>
+
+        <div className="rounded-lg border border-border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="min-w-56">Aluno</TableHead>
+                <TableHead className="min-w-48">Curso</TableHead>
+                <TableHead className="min-w-32">RA</TableHead>
+                <TableHead>Hash</TableHead>
+                <TableHead className="text-right">Ação</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow key={row.id}>
+                  <TableCell>
+                    <select
+                      className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary"
+                      value={row.ra}
+                      onChange={(event) => selectStudent(row.id, event.target.value)}
+                      disabled={loadingStudents || submitting}
+                    >
+                      <option value="">{loadingStudents ? 'Carregando...' : 'Selecione um aluno'}</option>
+                      {students.map((student) => (
+                        <option key={student.id} value={student.ra}>
+                          {student.fullName} · {student.ra}
+                        </option>
+                      ))}
+                    </select>
+                  </TableCell>
+                  <TableCell>
+                    <Input
+                      value={row.courseName}
+                      onChange={(event) => updateRow(row.id, { courseName: event.target.value })}
+                      placeholder="Curso"
+                      disabled={submitting}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm text-muted-foreground">{row.ra || '—'}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground" title={row.documentHash || 'Gerado ao emitir'}>
+                      <Hash className="h-3.5 w-3.5" />
+                      {row.documentHash ? `${row.documentHash.slice(0, 10)}...` : 'Gerado ao emitir'}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {row.status === 'issued' ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : null}
+                      {row.status === 'issued' ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => downloadCertificateJson(row)}
+                          aria-label="Baixar certificado em JSON"
+                          title="Baixar certificado em JSON"
+                        >
+                          <Download className="h-4 w-4" />
+                        </Button>
+                      ) : null}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeRow(row.id)}
+                        disabled={rows.length === 1 || submitting}
+                        aria-label="Remover certificado do lote"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <Button type="button" variant="outline" onClick={addRow} disabled={submitting}>
+            <Plus className="h-4 w-4" />
+            Adicionar aluno
+          </Button>
+          <Button type="button" onClick={handleSubmit} disabled={submitting || loadingStudents}>
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileStack className="h-4 w-4" />}
+            {submitting ? 'Registrando lote...' : 'Emitir lote'}
+          </Button>
+        </div>
+
+        {feedback ? (
+          <div
+            className={`rounded-md border px-4 py-3 text-sm ${
+              feedback.type === 'success'
+                ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-destructive/20 bg-destructive/10 text-destructive'
+            }`}
+          >
+            {feedback.message}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
