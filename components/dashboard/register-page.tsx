@@ -1,9 +1,19 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { Check, ChevronsUpDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { api } from '@/lib/api'
 
 type UserRole = 'instituicao' | 'aluno'
@@ -20,6 +30,33 @@ export default function RegisterPage() {
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [loading, setLoading] = useState(false)
+  const [institutions, setInstitutions] = useState<string[]>([])
+  const [institutionsLoading, setInstitutionsLoading] = useState(false)
+  const [institutionsError, setInstitutionsError] = useState('')
+  const [institutionPickerOpen, setInstitutionPickerOpen] = useState(false)
+
+  useEffect(() => {
+    if (role !== 'aluno') return
+
+    let cancelled = false
+    setInstitutionsLoading(true)
+    setInstitutionsError('')
+
+    api.get('/auth/institutions')
+      .then((response) => {
+        if (!cancelled) setInstitutions(response.data.institutions || [])
+      })
+      .catch(() => {
+        if (!cancelled) setInstitutionsError('Não foi possível carregar as instituições.')
+      })
+      .finally(() => {
+        if (!cancelled) setInstitutionsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [role])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -38,6 +75,12 @@ export default function RegisterPage() {
 
     if (role === 'aluno' && !ra.trim()) {
       setError('Informe o RA ou matrícula do aluno.')
+      setSuccess('')
+      return
+    }
+
+    if (role === 'aluno' && !institutions.includes(institutionName)) {
+      setError('Selecione uma instituição cadastrada.')
       setSuccess('')
       return
     }
@@ -160,15 +203,76 @@ export default function RegisterPage() {
                   />
                 </label>
               ) : (
-                <label className="block text-sm font-medium text-slate-200">
-                  RA / matrícula
-                  <Input
-                    className="mt-2"
-                    value={ra}
-                    onChange={(event) => setRa(event.target.value)}
-                    placeholder="Digite seu RA"
-                  />
-                </label>
+                <>
+                  <div className="block text-sm font-medium text-slate-200">
+                    Instituição
+                    <Popover open={institutionPickerOpen} onOpenChange={setInstitutionPickerOpen}>
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          role="combobox"
+                          aria-expanded={institutionPickerOpen}
+                          disabled={institutionsLoading || institutions.length === 0}
+                          className="mt-2 flex min-h-10 w-full items-center justify-between rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-left text-sm font-normal text-white outline-none transition-colors hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          <span className={institutionName ? 'truncate' : 'text-slate-500'}>
+                            {institutionsLoading
+                              ? 'Carregando instituições...'
+                              : institutionName || 'Buscar instituição'}
+                          </span>
+                          <ChevronsUpDown className="ml-2 size-4 shrink-0 text-slate-400" />
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-(--radix-popover-trigger-width) border-slate-700 bg-slate-950 p-0 text-slate-100">
+                        <Command className="bg-slate-950 text-slate-100">
+                          <CommandInput
+                            placeholder="Buscar instituição..."
+                            className="text-slate-100 placeholder:text-slate-500"
+                          />
+                          <CommandList>
+                            <CommandEmpty>Nenhuma instituição encontrada.</CommandEmpty>
+                            <CommandGroup>
+                              {institutions.map((institution) => (
+                                <CommandItem
+                                  key={institution}
+                                  value={institution}
+                                  onSelect={() => {
+                                    setInstitutionName(institution)
+                                    setInstitutionPickerOpen(false)
+                                  }}
+                                  className="text-slate-200 aria-selected:bg-slate-800 aria-selected:text-white"
+                                >
+                                  {institution}
+                                  {institutionName === institution && (
+                                    <Check className="ml-auto size-4" />
+                                  )}
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
+                    {institutionsError ? (
+                      <span className="mt-2 block text-xs text-red-300">{institutionsError}</span>
+                    ) : null}
+                    {!institutionsLoading && !institutionsError && institutions.length === 0 ? (
+                      <span className="mt-2 block text-xs text-slate-400">
+                        Nenhuma instituição ativa cadastrada.
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <label className="block text-sm font-medium text-slate-200">
+                    RA / matrícula
+                    <Input
+                      className="mt-2"
+                      value={ra}
+                      onChange={(event) => setRa(event.target.value)}
+                      placeholder="Digite seu RA"
+                    />
+                  </label>
+                </>
               )}
 
               <label className="block text-sm font-medium text-slate-200">
