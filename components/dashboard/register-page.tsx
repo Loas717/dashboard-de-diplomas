@@ -97,7 +97,7 @@ export default function RegisterPage() {
 
     try {
       const response = await api.post('/auth/register', {
-        name: fullName.trim(),
+        fullName: fullName.trim(),
         email: email.trim().toLowerCase(),
         role,
         institutionName: institutionName.trim(),
