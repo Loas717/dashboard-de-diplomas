@@ -130,7 +130,7 @@ export function VerifySection() {
         setResult(response);
 
         if (response.autentico) {
-            const cid = response.detalhes?.cid || jsonContent.blockchain?.cid_pdf || jsonContent?.ipfsLink?.match(/ipfs\/([^/?]+)/)?.[1];
+            const cid = response.detalhes?.cid || jsonContent?.ipfsLink?.match(/ipfs\/([^/?]+)/)?.[1];
 
             if (cid) {
                 await descriptografarPDF(jsonContent, cid);
@@ -482,20 +482,19 @@ export function VerifySection() {
                                                             </a>
                                                         </span>
                                                     </div>
-                                                    <div>
+                                                    {/* <div>
                                                         <span className="block text-xs text-gray-500 font-medium uppercase">Ver Contrato inteligente</span>
                                                         <span className="text-gray-900 capitalize">
                                                             <a href={`https://sepolia.arbiscan.io/address/${result.detalhes.issuerAddress}`} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:text-blue-700">
                                                                 Ver na Blockchain
                                                             </a>
                                                         </span>
-                                                    </div>
+                                                    </div> */}
                                                 </div>
                                             </div>
                                         )}
                                         
-                                        {/* BLOCO NOVO: VISUALIZADOR DE PDF CRIPTOGRAFADO */}
-                                        <div className="mt-4 bg-white p-4 rounded-lg border border-green-200 shadow-sm flex flex-col items-center justify-center py-6 text-center">
+{/*                                         <div className="mt-4 bg-white p-4 rounded-lg border border-green-200 shadow-sm flex flex-col items-center justify-center py-6 text-center">
                                             {decryptingPdf ? (
                                                 <div className="flex flex-col items-center gap-2 text-green-700">
                                                     <Loader2 className="h-8 w-8 animate-spin" />
@@ -520,7 +519,7 @@ export function VerifySection() {
                                                     <p className="text-sm font-medium">{pdfError}</p>
                                                 </div>
                                             ) : null}
-                                        </div>
+                                        </div> */}
 
                                     </div>
                                 </>
