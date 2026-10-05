@@ -74,6 +74,8 @@ export function BatchIssueSection() {
   const [students, setStudents] = useState<StudentOption[]>([])
   const [rows, setRows] = useState<BatchRow[]>([createRow()])
   const [loadingStudents, setLoadingStudents] = useState(true)
+  const [loadingInstitutionConfig, setLoadingInstitutionConfig] = useState(true)
+  const [institutionAddressesSaved, setInstitutionAddressesSaved] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
@@ -99,6 +101,22 @@ export function BatchIssueSection() {
     }
 
     loadStudents()
+  }, [])
+
+  useEffect(() => {
+    async function loadInstitutionConfig() {
+      try {
+        const response = await api.get('/institutions/me')
+        const institution = response.data?.institution
+        setInstitutionAddressesSaved(Boolean(institution?.walletAddress && institution?.contractAddress))
+      } catch {
+        setInstitutionAddressesSaved(false)
+      } finally {
+        setLoadingInstitutionConfig(false)
+      }
+    }
+
+    loadInstitutionConfig()
   }, [])
 
   function updateRow(id: string, changes: Partial<BatchRow>) {
@@ -314,7 +332,11 @@ export function BatchIssueSection() {
             <Plus className="h-4 w-4" />
             Adicionar aluno
           </Button>
-          <Button type="button" onClick={handleSubmit} disabled={submitting || loadingStudents}>
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            disabled={submitting || loadingStudents || loadingInstitutionConfig || institutionAddressesSaved}
+          >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileStack className="h-4 w-4" />}
             {submitting ? 'Registrando lote...' : 'Emitir lote'}
           </Button>
