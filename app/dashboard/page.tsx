@@ -6,6 +6,7 @@ import { Header } from '@/components/dashboard/header'
 import { SearchSection } from '@/components/dashboard/search-section'
 import { UploadSection } from '@/components/dashboard/upload-section'
 import { BatchIssueSection } from '@/components/dashboard/batch-issue-section'
+import { ContractDeploySection } from '@/components/dashboard/contract-deploy-section'
 import { RecentActivity } from '@/components/dashboard/recent-activity'
 import { getUserRole, isTokenValid } from '@/lib/auth'
 
@@ -53,9 +54,15 @@ export default function DashboardPage() {
           </div>
 
           {isInstitution && (
-            <div id="emissao-lote">
-              <BatchIssueSection />
-            </div>
+            <>
+              <div id="contrato-institucional">
+                <ContractDeploySection />
+              </div>
+
+              <div id="emissao-lote">
+                <BatchIssueSection />
+              </div>
+            </>
           )}
 
           {/* <RecentActivity /> */}
