@@ -84,7 +84,7 @@ export function ContractDeploySection() {
                                 chainId: targetChainId,
                                 chainName: 'Arbitrum Sepolia Testnet',
                                 nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-                                rpcUrls: ['https://arb-sepolia.g.alchemy.com/v2/fUReyL4yVuu8yBnfrEHKS'],
+                                rpcUrls: ['https://sepolia-rollup.arbitrum.io/rpc'],
                                 blockExplorerUrls: ['https://sepolia.arbiscan.io/'],
                             },
                         ],
