@@ -30,7 +30,7 @@ export default function DashboardPage() {
   if (!authorized) {
     return null
   }
-
+//lg:grid-cols-2
   return (
     <div className="min-h-screen bg-background">
       <Header />
@@ -44,14 +44,14 @@ export default function DashboardPage() {
         </div>
 
         <div className="space-y-6">
-          <div className="grid gap-6 lg:grid-cols-2">
-            <SearchSection />
-            {isInstitution && (
-              <div id="emissao">
+          {isInstitution && (
+            <div className="grid gap-6 "> 
+              <SearchSection />
+              {/* <div id="emissao">
                 <UploadSection />
-              </div>
-            )}
-          </div>
+              </div> */}
+            </div>
+          )}
 
           {isInstitution && (
             <>
