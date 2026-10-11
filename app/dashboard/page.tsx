@@ -8,6 +8,7 @@ import { UploadSection } from '@/components/dashboard/upload-section'
 import { BatchIssueSection } from '@/components/dashboard/batch-issue-section'
 import { ContractDeploySection } from '@/components/dashboard/contract-deploy-section'
 import { RecentActivity } from '@/components/dashboard/recent-activity'
+import { InstitutionRegistryTest } from '@/components/dashboard/institution-registry-test'
 import { getUserRole, isTokenValid } from '@/lib/auth'
 
 export default function DashboardPage() {
@@ -76,6 +77,7 @@ export default function DashboardPage() {
               © 2026 UniChain. Todos os direitos reservados.
             </p>
             <div className="flex items-center gap-4">
+              {isInstitution && <InstitutionRegistryTest />}
               <a href="#" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
                 Termos de Uso
               </a>
