@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import axios from "axios";
+import { BrowserProvider, Contract } from "ethers";
 import { Search, CheckCircle2, XCircle, Loader2, Shield, AlertTriangle, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,12 @@ interface StudentResult {
   ra: string;
   name: string;
   certificados: Certificado[];
+}
+
+type MetaMaskWindow = Window & typeof globalThis & {
+  ethereum?: {
+    request: (args: { method: string; params?: any[] }) => Promise<any>
+  }
 }
 
 export function SearchSection() {
@@ -72,8 +79,36 @@ export function SearchSection() {
 
     setRevokingHash(documentHash);
 
+    let submittedTxHash: string | undefined;
     try {
-      await api.post("/certificados/revogar-lote", { documentHash });
+      const ethereum = (window as MetaMaskWindow).ethereum;
+      if (!ethereum) {
+        throw new Error("MetaMask não detectada. Instale a extensão e tente novamente.");
+      }
+
+      const profile = await api.get("/institutions/me");
+      const institution = profile.data?.institution;
+      if (!institution?.walletAddress || !institution?.contractAddress) {
+        throw new Error("Cadastre a carteira e o contrato da instituição antes de revogar.");
+      }
+
+      await ethereum.request({ method: "eth_requestAccounts" });
+      const provider = new BrowserProvider(ethereum);
+      const signer = await provider.getSigner();
+      const signerAddress = await signer.getAddress();
+      if (signerAddress.toLowerCase() !== institution.walletAddress.toLowerCase()) {
+        throw new Error("Conecte a carteira institucional cadastrada para revogar este certificado.");
+      }
+
+      const contract = new Contract(
+        institution.contractAddress,
+        ["function revogarCertificadoMerkle(bytes32 documentHash)"],
+        signer,
+      );
+      const transaction = await contract.revogarCertificadoMerkle(documentHash);
+      submittedTxHash = transaction.hash;
+      await transaction.wait();
+      await api.post("/certificados/revogar-lote", { documentHash, txHash: transaction.hash });
 
       setResult((currentResult) => currentResult
         ? {
@@ -87,7 +122,16 @@ export function SearchSection() {
         : currentResult);
     } catch (error) {
       console.error("Erro ao revogar certificado em lote:", error);
-      alert("Não foi possível revogar este certificado. Tente novamente.");
+      const message = axios.isAxiosError(error)
+        ? error.response?.data?.details || error.response?.data?.error
+        : error instanceof Error
+          ? error.message
+          : "Não foi possível revogar este certificado.";
+      alert(
+        submittedTxHash
+          ? `${message} A transação foi enviada (${submittedTxHash}); contate o suporte antes de tentar novamente.`
+          : message,
+      );
     } finally {
       setRevokingHash(null);
     }

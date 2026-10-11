@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { id as keccak256 } from 'ethers'
+import { BrowserProvider, Contract, id as keccak256 } from 'ethers'
 import { CheckCircle2, Download, FileStack, Hash, Loader2, Plus, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -30,6 +30,12 @@ type BatchRow = {
   documentHash: string
   certificateJson?: Record<string, unknown>
   status: 'pending' | 'issued' | 'error'
+}
+
+type MetaMaskWindow = Window & typeof globalThis & {
+  ethereum?: {
+    request: (args: { method: string; params?: any[] }) => Promise<any>
+  }
 }
 
 function createRow(): BatchRow {
@@ -75,7 +81,7 @@ export function BatchIssueSection() {
   const [rows, setRows] = useState<BatchRow[]>([createRow()])
   const [loadingStudents, setLoadingStudents] = useState(true)
   const [loadingInstitutionConfig, setLoadingInstitutionConfig] = useState(true)
-  const [institutionAddressesSaved, setInstitutionAddressesSaved] = useState(false)
+  const [institutionConfigReady, setInstitutionConfigReady] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
 
@@ -108,9 +114,9 @@ export function BatchIssueSection() {
       try {
         const response = await api.get('/institutions/me')
         const institution = response.data?.institution
-        setInstitutionAddressesSaved(Boolean(institution?.walletAddress && institution?.contractAddress))
+        setInstitutionConfigReady(Boolean(institution?.walletAddress && institution?.contractAddress))
       } catch {
-        setInstitutionAddressesSaved(false)
+        setInstitutionConfigReady(false)
       } finally {
         setLoadingInstitutionConfig(false)
       }
@@ -147,13 +153,12 @@ export function BatchIssueSection() {
   async function handleSubmit() {
     setFeedback(null)
 
-    if (!batchId.trim() || !courseName.trim()) {
+    if (!Number.isSafeInteger(Number(batchId)) || Number(batchId) < 1 || !courseName.trim()) {
       setFeedback({ type: 'error', message: 'Informe o identificador do lote e o curso.' })
       return
     }
 
     if (rows.some((row) => !row.ra || !row.studentName || !row.courseName)) {
-        console.log('Rows with missing data:', rows.filter((row) => !row.ra || !row.studentName || !row.courseName));
       setFeedback({ type: 'error', message: 'Preencha aluno e curso em todas as linhas.' })
       return
     }
@@ -164,7 +169,14 @@ export function BatchIssueSection() {
       return
     }
 
+    const ethereum = typeof window !== 'undefined' ? (window as MetaMaskWindow).ethereum : undefined
+    if (!ethereum) {
+      setFeedback({ type: 'error', message: 'MetaMask não detectada. Instale a extensão e tente novamente.' })
+      return
+    }
+
     setSubmitting(true)
+    let submittedTxHash: string | undefined
 
     try {
       const certificates = await Promise.all(
@@ -176,12 +188,77 @@ export function BatchIssueSection() {
         })),
       )
 
-      const response = await api.post('/certificados/registrar-lote', {
+      const preparationResponse = await api.post('/certificados/registrar-lote/preparar', {
         loteId: Number(batchId),
         certificados: certificates,
       })
+      const preparation = preparationResponse.data?.data
+      if (
+        !preparation?.domain ||
+        !preparation?.types ||
+        !preparation?.contractAddress ||
+        !preparation?.walletAddress ||
+        !Array.isArray(preparation.certificados) ||
+        preparation.certificados.length !== certificates.length
+      ) {
+        throw new Error('O servidor retornou dados incompletos para preparar a assinatura.')
+      }
 
+      await ethereum.request({ method: 'eth_requestAccounts' })
+      const provider = new BrowserProvider(ethereum)
+      const signer = await provider.getSigner()
+      const signerAddress = await signer.getAddress()
+      if (signerAddress.toLowerCase() !== preparation.walletAddress.toLowerCase()) {
+        throw new Error('Conecte a carteira institucional cadastrada para assinar e registrar este lote.')
+      }
+
+      const network = await provider.getNetwork()
+      if (network.chainId !== BigInt(preparation.domain.chainId)) {
+        throw new Error(`Selecione na MetaMask a rede configurada para este contrato (chain ID ${preparation.domain.chainId}).`)
+      }
+
+      const signedCertificates = []
+      for (const item of preparation.certificados) {
+        const credential = item.credential
+        const message = {
+          issuer: credential.issuer,
+          issuanceDate: credential.issuanceDate,
+          credentialSubject: {
+            id: credential.credentialSubject.id,
+            name: credential.credentialSubject.name,
+            degree: credential.credentialSubject.degree,
+            fileHash: credential.credentialSubject.fileHash,
+            keys: credential.credentialSubject.keys,
+          },
+          documentHash: credential.documentHash,
+        }
+        credential.proof.proofValue = await signer.signTypedData(
+          preparation.domain,
+          preparation.types,
+          message,
+        )
+        signedCertificates.push(item)
+      }
+
+      const contract = new Contract(
+        preparation.contractAddress,
+        ['function registrarLote(uint256 loteId, bytes32 raizMerkle)'],
+        signer,
+      )
+      const transaction = await contract.registrarLote(BigInt(preparation.loteId), preparation.raizMerkle)
+      submittedTxHash = transaction.hash
+      await transaction.wait()
+
+      const response = await api.post('/certificados/registrar-lote', {
+        loteId: preparation.loteId,
+        raizMerkle: preparation.raizMerkle,
+        txHash: transaction.hash,
+        certificados: signedCertificates,
+      })
       const savedCertificates = response.data?.data?.certificados ?? []
+      if (savedCertificates.length !== certificates.length) {
+        throw new Error('O servidor não confirmou todos os certificados do lote.')
+      }
       setRows((currentRows) =>
         currentRows.map((row, index) => ({
           ...row,
@@ -197,9 +274,17 @@ export function BatchIssueSection() {
       )
       setFeedback({ type: 'success', message: 'Lote registrado com sucesso na blockchain.' })
     } catch (error) {
-      const message = (error as any)?.response?.data?.details || 'Não foi possível registrar o lote.'
+      const message =
+        (error as any)?.response?.data?.details ||
+        (error as any)?.message ||
+        'Não foi possível registrar o lote.'
       setRows((currentRows) => currentRows.map((row) => ({ ...row, status: 'error' })))
-      setFeedback({ type: 'error', message })
+      setFeedback({
+        type: 'error',
+        message: submittedTxHash
+          ? `${message} A transação foi enviada (${submittedTxHash}); contate o suporte antes de tentar novamente.`
+          : message,
+      })
     } finally {
       setSubmitting(false)
     }
@@ -335,7 +420,7 @@ export function BatchIssueSection() {
           <Button
             type="button"
             onClick={handleSubmit}
-            disabled={submitting || loadingStudents || loadingInstitutionConfig || institutionAddressesSaved}
+            disabled={submitting || loadingStudents || loadingInstitutionConfig || !institutionConfigReady}
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileStack className="h-4 w-4" />}
             {submitting ? 'Registrando lote...' : 'Emitir lote'}
