@@ -11,6 +11,8 @@ import { api } from "@/lib/api";
 interface VerificationResult {
     autentico: boolean;
     motivo?: string;
+    emissorReconhecido?: boolean;
+    nomeInstituicao?: string;
     detalhes?: {
         aluno: string;
         curso: string;
@@ -445,6 +447,24 @@ export function VerifySection() {
                                         <p className="text-green-800 text-sm">
                                             A identidade matemática (Hash) e as assinaturas da Instituição de Ensino são legítimas e coincidem com o registro público na Web3.
                                         </p>
+
+                                        {result.emissorReconhecido === true && (
+                                            <Alert className="mt-4 border-green-300 bg-green-50">
+                                                <CheckCircle className="h-4 w-4 text-green-700" />
+                                                <AlertDescription className="text-green-900">
+                                                    <strong>{result.nomeInstituicao}</strong> É uma instituição verificável e reconhecida no registro oficial.
+                                                </AlertDescription>
+                                            </Alert>
+                                        )}
+
+                                        {result.emissorReconhecido === false && (
+                                            <Alert className="mt-4 border-amber-300 bg-amber-50">
+                                                <AlertTriangle className="h-4 w-4 text-amber-700" />
+                                                <AlertDescription className="text-amber-900">
+                                                    A assinatura e os dados do diploma são válidos, mas a instituição emissora não está reconhecida ou está inativa no registro oficial.
+                                                </AlertDescription>
+                                            </Alert>
+                                        )}
 
                                         {result.detalhes && (
                                             <div className="mt-4 bg-white p-4 rounded-lg border border-green-200 shadow-sm w-full">
