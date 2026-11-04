@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { switchToTestNetwork, TEST_NETWORKS, type TestChainId } from '@/lib/blockchain-networks'
 import {
   Table,
   TableBody,
@@ -205,6 +206,11 @@ export function BatchIssueSection() {
       }
 
       await ethereum.request({ method: 'eth_requestAccounts' })
+      const chainId = String(preparation.domain.chainId)
+      if (!Object.hasOwn(TEST_NETWORKS, chainId)) {
+        throw new Error(`A rede configurada para este contrato não é suportada (chain ID ${chainId}).`)
+      }
+      await switchToTestNetwork(ethereum, chainId as TestChainId)
       const provider = new BrowserProvider(ethereum)
       const signer = await provider.getSigner()
       const signerAddress = await signer.getAddress()

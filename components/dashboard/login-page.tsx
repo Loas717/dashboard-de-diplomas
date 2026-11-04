@@ -120,13 +120,13 @@ export default function LoginPage() {
               </label>
 
               <div className="flex flex-col gap-4 text-sm text-slate-300 sm:flex-row sm:items-center sm:justify-between">
-                <label className="inline-flex items-center gap-2">
+                {/* <label className="inline-flex items-center gap-2">
                   <input
                     type="checkbox"
                     className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-sky-400 focus:ring-sky-400"
                   />
                   Lembrar meu acesso
-                </label>
+                </label> */}
                 <div className="flex items-center gap-4">
                   <button type="button" className="font-medium text-sky-400 hover:text-sky-300">
                     Esqueceu a senha?

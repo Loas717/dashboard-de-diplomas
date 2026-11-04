@@ -1,10 +1,22 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, Copy, Loader2, Wallet } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Loader2, Trash2, Wallet } from 'lucide-react'
 import { ethers } from 'ethers'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { switchToTestNetwork, TEST_NETWORKS, type TestChainId } from '@/lib/blockchain-networks'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
 import { api } from '@/lib/api'
 
 type MetaMaskWindow = Window & typeof globalThis & {
@@ -19,8 +31,11 @@ export function ContractDeploySection() {
     const [walletAddress, setWalletAddress] = useState('')
     const [savedWalletAddress, setSavedWalletAddress] = useState('')
     const [contractAddress, setContractAddress] = useState('')
+    const [selectedChainId, setSelectedChainId] = useState<TestChainId>('421614')
     const [loadingInstitutionConfig, setLoadingInstitutionConfig] = useState(true)
     const [loading, setLoading] = useState(false)
+    const [forgettingContract, setForgettingContract] = useState(false)
+    const [forgetDialogOpen, setForgetDialogOpen] = useState(false)
     const [connecting, setConnecting] = useState(false)
     const [status, setStatus] = useState('')
     const [error, setError] = useState('')
@@ -36,6 +51,10 @@ export function ContractDeploySection() {
             const response = await api.get('/institutions/me')
             setContractAddress(response.data?.institution?.contractAddress || '')
             setSavedWalletAddress(response.data?.institution?.walletAddress || '')
+            const chainId = String(response.data?.institution?.chainId || '421614')
+            if (Object.hasOwn(TEST_NETWORKS, chainId)) {
+                setSelectedChainId(chainId as TestChainId)
+            }
         } catch {
             setContractAddress('')
             setSavedWalletAddress('')
@@ -60,43 +79,6 @@ export function ContractDeploySection() {
         ethereum.removeListener?.('accountsChanged', handleAccountsChanged)
         }
     }, [ethereum])
-
-    const garantirRedeArbitrum = async () => {
-        if (!ethereum) return false
-        const targetChainId = '0x66eee' 
-
-        try {
-            const currentChainId = await ethereum.request({ method: 'eth_chainId' })
-            if (currentChainId === targetChainId) return true
-
-            await ethereum.request({
-                method: 'wallet_switchEthereumChain',
-                params: [{ chainId: targetChainId }],
-            })
-            return true
-        } catch (switchError: any) {
-            if (switchError.code === 4902) {
-                try {
-                    await ethereum.request({
-                        method: 'wallet_addEthereumChain',
-                        params: [
-                            {
-                                chainId: targetChainId,
-                                chainName: 'Arbitrum Sepolia Testnet',
-                                nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
-                                rpcUrls: ['https://sepolia-rollup.arbitrum.io/rpc'],
-                                blockExplorerUrls: ['https://sepolia.arbiscan.io/'],
-                            },
-                        ],
-                    })
-                    return true
-                } catch (addError) {
-                    throw new Error('O utilizador rejeitou a adição da rede Arbitrum.')
-                }
-            }
-            throw new Error('É necessário mudar para a rede Arbitrum para continuar.')
-        }
-    }
 
     const connectWallet = async () => {
         if (!ethereum) {
@@ -128,13 +110,15 @@ export function ContractDeploySection() {
             setError('')
             setStatus('')
 
-            if (!walletAddress) {
-                await connectWallet()
+            const accounts = await ethereum.request({ method: 'eth_requestAccounts' })
+            if (!accounts[0]) {
+                throw new Error('Conecte uma carteira MetaMask para implantar o contrato.')
             }
+            setWalletAddress(accounts[0])
 
-            // 1. Garante que está na Arbitrum antes de instanciar o provedor e assinar
-            setStatus('A verificar a rede...')
-            await garantirRedeArbitrum()
+            const network = TEST_NETWORKS[selectedChainId]
+            setStatus(`A mudar para ${network.chainName} (${network.layer})...`)
+            await switchToTestNetwork(ethereum, selectedChainId)
 
             setStatus('A preparar o contrato...')
             const provider = new ethers.BrowserProvider(ethereum)
@@ -156,17 +140,33 @@ export function ContractDeploySection() {
             await api.post('/institutions/contract-address', {
                 contractAddress: deployedAddress,
                 walletAddress: deployingWalletAddress,
+                chainId: Number(selectedChainId),
             })
 
             setContractAddress(deployedAddress)
             setSavedWalletAddress(deployingWalletAddress)
-            setStatus('Contrato implantado com sucesso na Arbitrum!')
+            setStatus(`Contrato implantado com sucesso na ${network.chainName} (${network.layer})!`)
         } catch (err: any) {
             // Captura erros de rede ou rejeição pelo utilizador
             setError(err?.message || 'Não foi possível implantar o contrato.')
             setStatus('')
         } finally {
             setLoading(false)
+        }
+    }
+
+    const forgetContract = async () => {
+        try {
+            setForgettingContract(true)
+            setError('')
+            await api.delete('/institutions/contract-address')
+            setContractAddress('')
+            setStatus('Endereço do contrato removido do sistema.')
+            setForgetDialogOpen(false)
+        } catch (err: any) {
+            setError(err?.message || 'Não foi possível remover o endereço do contrato.')
+        } finally {
+            setForgettingContract(false)
         }
     }
 
@@ -180,8 +180,28 @@ export function ContractDeploySection() {
         </CardHeader>
         <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-            Conecte sua carteira MetaMask para implantar o mesmo contrato acadêmico da instituição e guardar o endereço no backend.
+            Ambiente de testes: escolha a rede L1 ou L2 para implantar o contrato acadêmico da instituição.
             </p>
+
+            <label className="block max-w-sm space-y-2 text-sm font-medium text-foreground">
+                Rede de teste
+                <select
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                    value={selectedChainId}
+                    onChange={(event) => {
+                        setSelectedChainId(event.target.value as TestChainId)
+                        setError('')
+                        setStatus('')
+                    }}
+                    disabled={loading || loadingInstitutionConfig || Boolean(contractAddress)}
+                >
+                    <option value="11155111">Ethereum Sepolia (L1)</option>
+                    <option value="421614">Arbitrum Sepolia (L2)</option>
+                </select>
+                <span className="block text-xs font-normal text-muted-foreground">
+                    L1 e L2 são redes de teste separadas; use Sepolia ETH na rede escolhida.
+                </span>
+            </label>
 
             <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={connectWallet} disabled={connecting || loading}>
@@ -213,9 +233,55 @@ export function ContractDeploySection() {
             )}
 
             {contractAddress && (
-            <div className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-emerald-700 dark:text-emerald-300">
-                <span className="block text-xs uppercase tracking-wide mb-1">Contrato salvo</span>
-                <span className="font-mono break-all">{contractAddress}</span>
+            <div className="space-y-3 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm text-emerald-700 dark:text-emerald-300">
+                <div>
+                    <span className="block text-xs uppercase tracking-wide mb-1">
+                        Contrato salvo · {TEST_NETWORKS[selectedChainId].chainName} ({TEST_NETWORKS[selectedChainId].layer})
+                    </span>
+                    <span className="font-mono break-all">{contractAddress}</span>
+                </div>
+                <AlertDialog open={forgetDialogOpen} onOpenChange={setForgetDialogOpen}>
+                    <AlertDialogTrigger asChild>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            disabled={loading || forgettingContract}
+                        >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Esquecer contrato
+                        </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle className="flex items-center gap-2">
+                                <AlertTriangle className="h-5 w-5 text-destructive" />
+                                Esquecer este contrato?
+                            </AlertDialogTitle>
+                            <AlertDialogDescription>
+                                O endereço será removido do sistema e a instituição deixará de usar este contrato pelo painel.
+                                Esta ação não pode ser desfeita por aqui. O contrato e os registros já gravados continuarão
+                                existindo na blockchain e não serão apagados.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel disabled={forgettingContract}>
+                                Cancelar
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                disabled={forgettingContract}
+                                onClick={(event) => {
+                                    event.preventDefault()
+                                    void forgetContract()
+                                }}
+                            >
+                                {forgettingContract && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Sim, esquecer contrato
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
             )}
 

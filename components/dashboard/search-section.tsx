@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api } from "@/lib/api";
+import { switchToTestNetwork, TEST_NETWORKS, type TestChainId } from "@/lib/blockchain-networks";
 
 interface Certificado {
   id: number;
@@ -91,8 +92,13 @@ export function SearchSection() {
       if (!institution?.walletAddress || !institution?.contractAddress) {
         throw new Error("Cadastre a carteira e o contrato da instituição antes de revogar.");
       }
+      const chainId = String(institution.chainId || "421614");
+      if (!Object.hasOwn(TEST_NETWORKS, chainId)) {
+        throw new Error("A rede configurada para este contrato não é suportada.");
+      }
 
       await ethereum.request({ method: "eth_requestAccounts" });
+      await switchToTestNetwork(ethereum, chainId as TestChainId);
       const provider = new BrowserProvider(ethereum);
       const signer = await provider.getSigner();
       const signerAddress = await signer.getAddress();
