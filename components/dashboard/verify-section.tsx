@@ -9,19 +9,45 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { api } from "@/lib/api";
 
 interface VerificationResult {
-    autentico: boolean;
+    tipo?: "mec-xml";
+    status?: "invalido" | "inconclusivo" | "assinatura_verificada";
+    autentico?: boolean;
     motivo?: string;
     emissorReconhecido?: boolean;
     nomeInstituicao?: string;
+    validacoes?: {
+        esquema?: { valido: boolean; versao?: string; erros?: string[] };
+        assinaturas?: { total: number; validas: number };
+        cadeiaIcpBrasil?: { status: string };
+        revogacao?: { status: string };
+        carimboTempo?: { status: string };
+    };
     detalhes?: {
         aluno: string;
         curso: string;
+        instituicao?: string | null;
+        dataConclusao?: string | null;
+        dataExpedicao?: string | null;
+        dataRegistro?: string | null;
         dataEmissao: string;
         issuerAddress: string;
         cid?: string;
         transactionHash?: string;
     };
     [key: string]: any;
+}
+
+function statusMecLabel(status?: string) {
+    const labels: Record<string, string> = {
+        valida: "Válida",
+        invalida: "Inválida",
+        inconclusiva: "Inconclusiva",
+        revogada: "Revogada",
+        nao_revogada: "Não consta como revogada nas LCRs fornecidas",
+        nao_avaliada: "Não avaliada",
+        nao_verificado: "Não verificado",
+    };
+    return status ? labels[status] || status : "Não avaliada";
 }
 
 export function VerifySection() {
@@ -50,6 +76,20 @@ export function VerifySection() {
             return response.data;
         } catch (error: any) {
             if (error.response?.data) return error.response.data;
+            throw error;
+        }
+    }
+
+    async function verificarDiplomaDigitalXml(arquivo: File) {
+        const formData = new FormData();
+        formData.append('arquivo', arquivo);
+        try {
+            const response = await api.post('/verificacao/diploma-digital', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' },
+            });
+            return response.data;
+        } catch (error: any) {
+            if (error.response?.data?.tipo === 'mec-xml') return error.response.data;
             throw error;
         }
     }
@@ -195,10 +235,11 @@ export function VerifySection() {
         const selectedFile = e.target.files?.[0];
         if (selectedFile) {
             const isJson = selectedFile.type === "application/json" || selectedFile.name.toLowerCase().endsWith(".json");
+            const isXml = selectedFile.type === "application/xml" || selectedFile.type === "text/xml" || selectedFile.name.toLowerCase().endsWith(".xml");
             const isImage = selectedFile.type.startsWith("image/");
 
-            if (!isJson && !isImage) {
-                setError("Por favor, selecione um arquivo JSON ou uma imagem com QR Code do diploma.");
+            if (!isJson && !isXml && !isImage) {
+                setError("Selecione um arquivo XML ou JSON, ou uma imagem com QR Code do diploma.");
                 setFile(null);
                 return;
             }
@@ -311,9 +352,13 @@ export function VerifySection() {
         setPdfError(null);
 
         try {
-            const arquivoParaVerificar = await prepararArquivoParaVerificacao(file);
-            const jsonContent = await lerArquivoJson(arquivoParaVerificar);
-            await verificarJson(jsonContent);
+            if (file.name.toLowerCase().endsWith(".xml")) {
+                setResult(await verificarDiplomaDigitalXml(file));
+            } else {
+                const arquivoParaVerificar = await prepararArquivoParaVerificacao(file);
+                const jsonContent = await lerArquivoJson(arquivoParaVerificar);
+                await verificarJson(jsonContent);
+            }
         } catch (err: any) {
             setError(err.message || "Erro ao verificar diploma. Por favor, tente novamente.");
             setResult(null);
@@ -350,7 +395,7 @@ export function VerifySection() {
                                 setMode("arquivo");
                             }}
                         >
-                            Enviar JSON
+                            Enviar arquivo
                         </Button>
                         <Button
                             type="button"
@@ -373,16 +418,16 @@ export function VerifySection() {
                             <input
                                 ref={fileInputRef}
                                 type="file"
-                                accept=".json,image/*"
+                                accept=".xml,.json,image/*"
                                 onChange={handleFileChange}
                                 className="hidden"
                             />
                             <Upload className="h-12 w-12 text-muted-foreground mx-auto mb-2" />
                             <p className="text-foreground font-medium">
-                                {file ? file.name : "Clique para selecionar arquivo JSON"}
+                                {file ? file.name : "Clique para selecionar XML, JSON ou imagem"}
                             </p>
                             <p className="text-sm text-muted-foreground mt-1">
-                                ou uma imagem com QR Code do diploma
+                                XML verifica o XSD e a assinatura; imagem lê o QR Code
                             </p>
                         </div>
                     ) : (
@@ -433,7 +478,79 @@ export function VerifySection() {
                 </div>
             </Card>
 
-            {result && (
+            {result?.tipo === "mec-xml" ? (
+                <Card className={`p-6 text-gray-900 ${
+                    result.status === "assinatura_verificada"
+                        ? "bg-green-50"
+                        : result.status === "invalido"
+                            ? "bg-red-50"
+                            : "bg-amber-50"
+                }`}>
+                    <div className="flex items-start gap-4">
+                        {result.status === "assinatura_verificada" ? (
+                            <CheckCircle className="h-8 w-8 text-green-600 flex-shrink-0" />
+                        ) : result.status === "invalido" ? (
+                            <XCircle className="h-8 w-8 text-red-600 flex-shrink-0" />
+                        ) : (
+                            <AlertTriangle className="h-8 w-8 text-amber-600 flex-shrink-0" />
+                        )}
+                        <div className="w-full space-y-4">
+                            <div>
+                                <h3 className="text-lg font-semibold text-gray-900">
+                                    {result.status === "assinatura_verificada"
+                                        ? "Assinaturas XML verificadas"
+                                        : result.status === "invalido"
+                                            ? "XML ou assinatura inválida"
+                                            : "Verificação inconclusiva"}
+                                </h3>
+                                {result.motivo && <p className="mt-1 text-sm text-gray-700">{result.motivo}</p>}
+                            </div>
+
+                            <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                                <div>
+                                    <dt className="font-medium">Esquema MEC v{result.validacoes?.esquema?.versao || "1.05"}</dt>
+                                    <dd>{result.validacoes?.esquema?.valido ? "Conforme" : "Não validado"}</dd>
+                                </div>
+                                <div>
+                                    <dt className="font-medium">Assinaturas XMLDSig</dt>
+                                    <dd>
+                                        {result.validacoes?.assinaturas
+                                            ? `${result.validacoes.assinaturas.validas}/${result.validacoes.assinaturas.total} válidas`
+                                            : "Não validadas"}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt className="font-medium">Cadeia ICP-Brasil</dt>
+                                    <dd>{statusMecLabel(result.validacoes?.cadeiaIcpBrasil?.status)}</dd>
+                                </div>
+                                <div>
+                                    <dt className="font-medium">Revogação (LCR)</dt>
+                                    <dd>{statusMecLabel(result.validacoes?.revogacao?.status)}</dd>
+                                </div>
+                            </dl>
+
+                            {result.detalhes && (
+                                <dl className="grid gap-3 rounded-lg border bg-white p-4 text-sm text-gray-900 sm:grid-cols-2">
+                                    {result.detalhes.aluno && <div><dt className="text-xs font-medium uppercase text-gray-700">Diplomado</dt><dd>{result.detalhes.aluno}</dd></div>}
+                                    {result.detalhes.curso && <div><dt className="text-xs font-medium uppercase text-gray-700">Curso</dt><dd>{result.detalhes.curso}</dd></div>}
+                                    {result.detalhes.instituicao && <div><dt className="text-xs font-medium uppercase text-gray-700">Instituição emissora</dt><dd>{result.detalhes.instituicao}</dd></div>}
+                                    {result.detalhes.dataRegistro && <div><dt className="text-xs font-medium uppercase text-gray-700">Data de registro</dt><dd>{result.detalhes.dataRegistro}</dd></div>}
+                                </dl>
+                            )}
+
+                            <Alert className="border-amber-300 bg-amber-50">
+                                <AlertTriangle className="h-4 w-4 text-amber-700" />
+                                <AlertDescription className="text-amber-900">
+                                    O carimbo do tempo e a situação do registro do diploma no MEC não são validados por esta integração. Para uma conferência oficial, use o{" "}
+                                    <a className="font-medium underline" href="https://verificadordiplomadigital.mec.gov.br/diploma" target="_blank" rel="noopener noreferrer">
+                                        Verificador de Diploma Digital do MEC
+                                    </a>.
+                                </AlertDescription>
+                            </Alert>
+                        </div>
+                    </div>
+                </Card>
+            ) : result && (
                 <Card className={`p-6 ${result.autentico ? "bg-green-50" : "bg-red-50"}`}>
                     <div className="flex flex-col gap-4">
                         <div className="flex gap-4">
