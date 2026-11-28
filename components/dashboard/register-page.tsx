@@ -106,10 +106,7 @@ export default function RegisterPage() {
       })
 
       if (response.status === 201 || response.status === 200) {
-        setSuccess('Cadastro realizado com sucesso! Redirecionando para login...')
-        setTimeout(() => {
-          router.push('/login')
-        }, 1100)
+        setSuccess('Cadastro realizado. Enviamos um link de confirmação para o seu e-mail.')
       } else {
         setError('Erro ao registrar. Tente novamente mais tarde.')
       }

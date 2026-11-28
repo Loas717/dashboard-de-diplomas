@@ -304,9 +304,6 @@ export function BatchIssueSection() {
             <FileStack className="h-5 w-5 text-primary" />
             Emissão em lote
           </CardTitle>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Registre vários diplomas com uma única raiz Merkle, sem anexar PDFs.
-          </p>
         </div>
         <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
           {rows.length} {rows.length === 1 ? 'certificado' : 'certificados'}
