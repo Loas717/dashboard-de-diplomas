@@ -12,8 +12,18 @@ api.interceptors.request.use(
     (config: InternalAxiosRequestConfig) => {
         if (typeof window !== 'undefined') {
             const tokenAtual = localStorage.getItem('UNICERTtoken');
-            
-            if (tokenAtual && config.headers) {
+            const publicAuthEndpoints = [
+                '/auth/login',
+                '/auth/register',
+                '/auth/registrar',
+                '/auth/verify-email',
+                '/auth/resend-verification',
+            ]
+            const isPublicAuthEndpoint = publicAuthEndpoints.some((endpoint) =>
+                config.url?.startsWith(endpoint)
+            )
+
+            if (tokenAtual && config.headers && !isPublicAuthEndpoint) {
                 config.headers.Authorization = `Bearer ${tokenAtual}`;
             }
         }
@@ -30,7 +40,18 @@ api.interceptors.response.use(
     },
     (error: AxiosError) => {
         if (error.response && error.response.status === 401) {
-            if (typeof window !== 'undefined') {
+            const publicAuthEndpoints = [
+                '/auth/login',
+                '/auth/register',
+                '/auth/registrar',
+                '/auth/verify-email',
+                '/auth/resend-verification',
+            ]
+            const isPublicAuthEndpoint = publicAuthEndpoints.some((endpoint) =>
+                error.config?.url?.startsWith(endpoint)
+            )
+
+            if (typeof window !== 'undefined' && !isPublicAuthEndpoint) {
                 localStorage.removeItem('UNICERTtoken');
                 window.location.href = '/login';
             }

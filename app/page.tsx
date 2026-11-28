@@ -1,5 +1,16 @@
-import { redirect } from 'next/navigation'
+'use client'
+
+import { useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { isTokenValid } from '@/lib/auth'
 
 export default function HomePage() {
-  redirect('/verify')
+  const router = useRouter()
+
+  useEffect(() => {
+    const token = localStorage.getItem('UNICERTtoken')
+    router.replace(token && isTokenValid(token) ? '/dashboard' : '/login')
+  }, [router])
+
+  return null
 }

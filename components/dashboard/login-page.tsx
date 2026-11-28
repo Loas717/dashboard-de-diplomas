@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/lib/api'
+import { isTokenValid } from '@/lib/auth'
 
 type UserRole = 'instituicao' | 'aluno'
 
@@ -15,6 +16,15 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    const token = localStorage.getItem('UNICERTtoken')
+    if (token && isTokenValid(token)) {
+      router.replace('/dashboard')
+    } else if (token) {
+      localStorage.removeItem('UNICERTtoken')
+    }
+  }, [router])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
