@@ -9,7 +9,17 @@ export default function HomePage() {
 
   useEffect(() => {
     const token = localStorage.getItem('UNICERTtoken')
-    router.replace(token && isTokenValid(token) ? '/dashboard' : '/login')
+
+    if (token && isTokenValid(token)) {
+      router.replace('/dashboard')
+      return
+    }
+
+    if (token) {
+      localStorage.removeItem('UNICERTtoken')
+    }
+
+    router.replace('/login')
   }, [router])
 
   return null

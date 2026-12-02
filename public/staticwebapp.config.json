@@ -1,0 +1,35 @@
+{
+  "routes": [
+    {
+      "route": "/verify-email*",
+      "rewrite": "/verify-email.html"
+    },
+    {
+      "route": "/login*",
+      "rewrite": "/login.html"
+    },
+    {
+      "route": "/register*",
+      "rewrite": "/register.html"
+    },
+    {
+      "route": "/verify*",
+      "rewrite": "/verify.html"
+    },
+    {
+      "route": "/dashboard*",
+      "rewrite": "/dashboard.html"
+    },
+    {
+      "route": "/profile*",
+      "rewrite": "/profile.html"
+    }
+  ],
+  "navigationFallback": {
+    "rewrite": "/index.html",
+    "exclude": [
+      "/_next/*",
+      "/*.{css,js,txt,json,png,jpg,jpeg,gif,svg,ico,woff,woff2,html}"
+    ]
+  }
+}
