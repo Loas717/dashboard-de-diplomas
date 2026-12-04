@@ -27,7 +27,7 @@ type MetaMaskWindow = Window & typeof globalThis & {
     }
 }
 
-export function ContractDeploySection() {
+export function ContractDeploySection({ onConfigChanged }: { onConfigChanged: () => void }) {
     const [walletAddress, setWalletAddress] = useState('')
     const [savedWalletAddress, setSavedWalletAddress] = useState('')
     const [contractAddress, setContractAddress] = useState('')
@@ -145,6 +145,7 @@ export function ContractDeploySection() {
 
             setContractAddress(deployedAddress)
             setSavedWalletAddress(deployingWalletAddress)
+            onConfigChanged()
             setStatus(`Contrato implantado com sucesso na ${network.chainName} (${network.layer})!`)
         } catch (err: any) {
             // Captura erros de rede ou rejeição pelo utilizador
@@ -161,6 +162,7 @@ export function ContractDeploySection() {
             setError('')
             await api.delete('/institutions/contract-address')
             setContractAddress('')
+            onConfigChanged()
             setStatus('Endereço do contrato removido do sistema.')
             setForgetDialogOpen(false)
         } catch (err: any) {

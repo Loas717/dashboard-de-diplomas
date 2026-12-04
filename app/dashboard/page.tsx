@@ -15,6 +15,7 @@ export default function DashboardPage() {
   const router = useRouter()
   const [authorized, setAuthorized] = useState(false)
   const [isInstitution, setIsInstitution] = useState(false)
+  const [institutionConfigVersion, setInstitutionConfigVersion] = useState(0)
 
   useEffect(() => {
     const token = localStorage.getItem('UNICERTtoken')
@@ -57,11 +58,13 @@ export default function DashboardPage() {
           {isInstitution && (
             <>
               <div id="contrato-institucional">
-                <ContractDeploySection />
+                <ContractDeploySection
+                  onConfigChanged={() => setInstitutionConfigVersion((version) => version + 1)}
+                />
               </div>
 
               <div id="emissao-lote">
-                <BatchIssueSection />
+                <BatchIssueSection configVersion={institutionConfigVersion} />
               </div>
             </>
           )}
