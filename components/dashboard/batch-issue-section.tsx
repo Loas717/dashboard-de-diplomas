@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { BrowserProvider, Contract, id as keccak256 } from 'ethers'
+import { BrowserProvider, Contract, id as keccak256, TypedDataEncoder } from 'ethers'
 import { CheckCircle2, Download, FileStack, Hash, Loader2, Plus, Trash2 } from 'lucide-react'
 import { api } from '@/lib/api'
 import { Button } from '@/components/ui/button'
@@ -37,6 +37,14 @@ type MetaMaskWindow = Window & typeof globalThis & {
   ethereum?: {
     request: (args: { method: string; params?: any[] }) => Promise<any>
   }
+}
+
+const batchSignatureTypes = {
+  CertificateBatch: [
+    { name: 'loteId', type: 'uint256' },
+    { name: 'raizMerkle', type: 'bytes32' },
+    { name: 'credentialHashes', type: 'bytes32[]' },
+  ],
 }
 
 function createRow(): BatchRow {
@@ -75,7 +83,7 @@ function downloadCertificateJson(row: BatchRow) {
   URL.revokeObjectURL(url)
 }
 
-export function BatchIssueSection() {
+export function BatchIssueSection({ configVersion }: { configVersion: number }) {
   const [batchId, setBatchId] = useState('')
   const [courseName, setCourseName] = useState('')
   const [students, setStudents] = useState<StudentOption[]>([])
@@ -111,20 +119,29 @@ export function BatchIssueSection() {
   }, [])
 
   useEffect(() => {
+    let active = true
+
     async function loadInstitutionConfig() {
+      setLoadingInstitutionConfig(true)
       try {
         const response = await api.get('/institutions/me')
         const institution = response.data?.institution
-        setInstitutionConfigReady(Boolean(institution?.walletAddress && institution?.contractAddress))
+        if (active) {
+          setInstitutionConfigReady(Boolean(institution?.walletAddress && institution?.contractAddress))
+        }
       } catch {
-        setInstitutionConfigReady(false)
+        if (active) setInstitutionConfigReady(false)
       } finally {
-        setLoadingInstitutionConfig(false)
+        if (active) setLoadingInstitutionConfig(false)
       }
     }
 
     loadInstitutionConfig()
-  }, [])
+
+    return () => {
+      active = false
+    }
+  }, [configVersion])
 
   function updateRow(id: string, changes: Partial<BatchRow>) {
     setRows((currentRows) =>
@@ -223,8 +240,7 @@ export function BatchIssueSection() {
         throw new Error(`Selecione na MetaMask a rede configurada para este contrato (chain ID ${preparation.domain.chainId}).`)
       }
 
-      const signedCertificates = []
-      for (const item of preparation.certificados) {
+      const credentialHashes = preparation.certificados.map((item: any) => {
         const credential = item.credential
         const message = {
           issuer: credential.issuer,
@@ -238,13 +254,31 @@ export function BatchIssueSection() {
           },
           documentHash: credential.documentHash,
         }
-        credential.proof.proofValue = await signer.signTypedData(
-          preparation.domain,
-          preparation.types,
-          message,
-        )
-        signedCertificates.push(item)
+        return TypedDataEncoder.hash(preparation.domain, preparation.types, message)
+      })
+      const batchProof = {
+        loteId: preparation.loteId,
+        raizMerkle: preparation.raizMerkle,
+        credentialHashes,
       }
+      const batchSignature = await signer.signTypedData(
+        preparation.domain,
+        batchSignatureTypes,
+        batchProof,
+      )
+      const signedCertificates = preparation.certificados.map((item: any) => ({
+        ...item,
+        credential: {
+          ...item.credential,
+          proof: {
+            ...item.credential.proof,
+            type: 'EthereumEip712BatchSignature2021',
+            proofValue: batchSignature,
+            eip712Domain: preparation.domain,
+            batch: batchProof,
+          },
+        },
+      }))
 
       const contract = new Contract(
         preparation.contractAddress,
@@ -426,9 +460,12 @@ export function BatchIssueSection() {
             disabled={submitting || loadingStudents || loadingInstitutionConfig || !institutionConfigReady}
           >
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileStack className="h-4 w-4" />}
-            {submitting ? 'Registrando lote...' : 'Emitir lote'}
+            {submitting ? 'Assinando e registrando lote...' : 'Emitir lote'}
           </Button>
         </div>
+        <p className="text-xs text-muted-foreground">
+          A carteira solicitará uma assinatura para todos os certificados do lote e uma confirmação da transação.
+        </p>
 
         {feedback ? (
           <div
